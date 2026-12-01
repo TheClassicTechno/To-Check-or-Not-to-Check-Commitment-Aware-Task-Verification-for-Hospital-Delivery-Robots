@@ -26,7 +26,7 @@ import numpy as np
 
 from belief_planner import BeliefPlanner
 from request_model import T_Z
-from simulator import MOVE, QUERY, TERMINAL_NODES, WAIT, Action
+from simulator import MOVE, QUERY, SUPPLY, TERMINAL_NODES, WAIT, Action, Position
 
 
 class QMDPPolicy:
@@ -39,7 +39,10 @@ class QMDPPolicy:
         self._v = lru_cache(maxsize=None)(self._v_uncached)
 
     def setup(self, graph):
+        """Build the whole MDP table reachable from the start (all actions are
+        explored, so every (t, position, z) the policy can meet is cached)."""
         self.model.graph = graph
+        return max(self._v(0, Position(SUPPLY), z) for z in range(3))
 
     def reset(self):
         pass
@@ -95,6 +98,10 @@ class VOIMyopicPolicy:
         self.w = _NoQueryPlanner(delay_probs, rewards, horizon, T)
 
     def setup(self, graph):
+        """Builds W only for states reachable WITHOUT queries. States reached
+        after a query (new report or pending reply) are filled in lazily
+        during act(), so decision_ms includes part of the table building.
+        Compare this policy's cost by setup + total decision time."""
         return self.w.setup(graph)
 
     def reset(self):
