@@ -45,9 +45,9 @@ REPLACEMENTS = [
     (r"\bSummer\b", "Author C"),
     # Lowercase forms, e.g. the writeup/<name>/ folders. Applied to file paths
     # too, so \input{../writeup/juli/...} still points at the renamed folder.
-    (r"\bjuli\b", "author_a"),
-    (r"\bjolie\b", "author_b"),
-    (r"\bsummer\b", "author_c"),
+    (r"\bjuli\b", "author-a"),
+    (r"\bjolie\b", "author-b"),
+    (r"\bsummer\b", "author-c"),
     (r"\b(summerrlli|jolieznli|TheClassicTechno|jolieli|julih|summerli)\b", "anonymous"),
     (r"(?i)stanford( university)?", "our institution"),
     (r"(?i)\bcs[ -]?238\b", "the course"),
