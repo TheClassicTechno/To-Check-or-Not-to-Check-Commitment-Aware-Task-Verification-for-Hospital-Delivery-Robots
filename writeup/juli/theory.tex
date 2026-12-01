@@ -111,3 +111,16 @@ Lemma~\ref{lem:belief} survives \emph{lost} replies if losses are independent of
 non-arrival is still uninformative. It fails for \emph{noisy} reports, which leave the
 belief at $\tau$ non-degenerate and require carrying a likelihood-weighted belief. It
 also fails for delays that depend on the status, where non-arrival itself is evidence.
+
+\paragraph{Baselines derived from the same model.}
+\textsc{QMDP} solves the fully observed MDP over $(t,\ell_t,z_t)$ and acts by
+maximizing $\sum_z b_t(z)\,Q_{\mathrm{MDP}}(t,\ell_t,z,a)$. Because it assumes the
+status becomes known after one step, its values upper-bound the exact values. In our
+tests this holds in every state we checked, and the two coincide at $t=H-1$. For the
+same reason it never pays for a \textsc{Query}.
+The \emph{myopic value-of-information} policy uses $W(x)$, the exact value when no
+\emph{new} queries are allowed (a pending reply still arrives). It queries iff
+$Q_W(x,\textsc{Query}) > \max_{a\neq\textsc{Query}} Q_W(x,a)$, i.e.\ iff one query now,
+followed by acting optimally without further queries, beats never querying. This
+accounts for the query cost, the step it takes, and the delay distribution. Because
+it ignores the option to query later, it over-queries when replies are immediate.
