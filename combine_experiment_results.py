@@ -13,6 +13,10 @@ Example:
     git show 3042839:results/ablation/episodes.csv > ablation_episodes.csv
     python combine_experiment_results.py --ablation-csv ablation_episodes.csv
     python combine_experiment_results.py --ablation-csv ablation_episodes.csv --planner-csv planner.csv
+
+--extra-csv PATH (repeatable) adds any other episode CSV with the same header,
+grid, and seeds. Its policies must not reuse a name from another input; they
+are added as comparators after the planner, in the order given.
 """
 
 import argparse
@@ -199,7 +203,7 @@ def plot(path, comparisons, comparators):
     plt.close(figure)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ablation-csv", required=True, type=Path,
                         help="Summer's results/ablation/episodes.csv (commit 3042839).")
@@ -209,7 +213,9 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "baseline_sweep")
     parser.add_argument("--compare-timing", action="store_true",
                         help="Include decision_ms. Only valid if all CSVs came from the same machine.")
-    args = parser.parse_args()
+    parser.add_argument("--extra-csv", type=Path, action="append", default=[], metavar="PATH",
+                        help="Another episode CSV with new policy names. Repeatable.")
+    args = parser.parse_args(argv)
 
     ablation, ablation_info = load_episodes(args.ablation_csv, "ablation", ABLATION_POLICIES)
     baseline, baseline_info = load_episodes(args.baseline_csv, "baseline", set(BASELINE_POLICIES))
@@ -224,6 +230,15 @@ def main():
         rows += planner
         inputs["planner"] = planner_info
         comparators += planner_info["policies"]
+    for index, path in enumerate(args.extra_csv, start=1):
+        label = f"extra_{index}"
+        extra, extra_info = load_episodes(path, label)
+        clash = set(extra_info["policies"]) & ({REFERENCE} | set(comparators))
+        if clash:
+            raise ValueError(f"{label} ({path}): policy names already used by other inputs: {sorted(clash)}")
+        rows += extra
+        inputs[label] = extra_info
+        comparators += extra_info["policies"]
 
     cells = index_cells(rows)
     policies = [REFERENCE] + comparators
