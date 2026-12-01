@@ -1,0 +1,113 @@
+% Theory section (Juli). Standalone: included from paper/main.tex with \input.
+\section{A Compact Sufficient Statistic}
+\label{sec:theory}
+
+\paragraph{Setting.}
+The request status $z_t \in \{\mathrm{Act},\mathrm{Red},\mathrm{Inv}\}$ follows a
+Markov chain with transition matrix $T$, and $z_0=\mathrm{Act}$ is known.
+At decision time $t$ the robot chooses an action. Every action takes one step.
+A \textsc{Query} at $t$ produces the report $(z_{t+1}, t+1)$. That is, it reveals the
+status \emph{exactly} at its sample time $\tau' = t+1$, and the report is delivered at
+$t+1+D$. We make four assumptions:
+\begin{enumerate}
+  \item[(A1)] reports are exact about their sample time;
+  \item[(A2)] delays $D$ are i.i.d.\ with known distribution $p_D$ on
+        $\{0,\dots,D_{\max}\}$ and independent of $(z_t)$;
+  \item[(A3)] at most one query is pending;
+  \item[(A4)] the robot's actions do not affect $(z_t)$.
+\end{enumerate}
+The robot's location $\ell_t$ is known and evolves deterministically.
+Let $(s,\tau)$ denote the most recently delivered report, with $(s,\tau)=(\mathrm{Act},0)$
+initially, and let $\tau_p$ be the sample time of the pending query ($\tau_p=\bot$ if there is none).
+
+\begin{lemma}[Belief from the latest report]
+\label{lem:belief}
+For any policy and any history $h_t$ consistent with (A1)--(A4),
+\[
+  b_t \;=\; P(z_t = \cdot \mid h_t) \;=\; e_s^\top T^{\,t-\tau}.
+\]
+\end{lemma}
+
+\begin{proof}
+The history $h_t$ contains three kinds of information.
+(i) Actions and locations. These are functions of earlier history and of the
+policy's choices, which depend only on the history. By (A4) they carry no further
+information about $(z_t)$.
+(ii) Delivered reports. By (A1), each one fixes $z$ at its sample time.
+(iii) Whether the pending query has arrived yet. This depends only on $D$ and on the
+send time, so by (A2) it is independent of $(z_t)$ given (i)--(ii).
+Hence $P(z_t \mid h_t) = P(z_t \mid z_{\tau_1}=s_1,\dots,z_{\tau_k}=s_k)$.
+By (A3) at most one query is pending, so reports are delivered in order of sample time
+and $\tau_k=\tau$ is the latest one.
+Every report is delivered no earlier than it is sampled, so $\tau\le t$.
+By the Markov property, $P(z_t \mid z_{\tau_1},\dots,z_{\tau_k}) = P(z_t\mid z_\tau=s)
+= e_s^\top T^{t-\tau}$.
+\end{proof}
+
+\begin{theorem}[Sufficient planning state]
+\label{thm:sufficient}
+The information state $x_t = (t, \ell_t, s, \tau, \tau_p)$ is sufficient for
+finite-horizon planning. The expected reward of each action and the distribution of
+$x_{t+1}$ depend on the history only through $x_t$. Exact value iteration over $x_t$
+therefore yields an optimal policy among all history-dependent policies.
+\end{theorem}
+
+\begin{proof}
+Fix $x_t$ and an action $a$. Movement, wait, query and reversal costs are
+deterministic functions of $(\ell_t, a)$. If $a$ reaches a terminal node, the expected
+terminal reward is $\sum_z b_{t+1}(z)\,R(\ell_{t+1},z)$, where
+$b_{t+1}=e_s^\top T^{t+1-\tau}$ by Lemma~\ref{lem:belief}. A pending report has not
+been seen yet, so averaging over its contents leaves this expectation unchanged.
+
+Now consider the pending query. Given the history, the query has not arrived by
+$t$, so $D \ge t+1-\tau_p$. It arrives at $t+1$ with probability
+$q = p_D(t+1-\tau_p)/P(D\ge t+1-\tau_p)$, which by (A2) is independent of $z$. If it
+arrives, its status $j$ has distribution $e_s^\top T^{\tau_p-\tau}$ (by
+Lemma~\ref{lem:belief} applied at $\tau_p$), and the next state is
+$(t+1,\ell_{t+1},j,\tau_p,\bot)$. Otherwise the next state is
+$(t+1,\ell_{t+1},s,\tau,\tau_p)$.
+
+A \textsc{Query} sets $\tau_p=t+1$; with $D=0$ the reply is delivered at $t+1$, which
+is the same formula with $t+1-\tau_p=0$. All of these quantities are functions of
+$x_t$ and $a$.
+\end{proof}
+
+\begin{corollary}[Size of the planning problem]
+\label{cor:size}
+Let $P$ be the number of robot positions: nodes plus the $L-1$ interior points of each
+edge of length $L$, counted in each direction of travel. A pending query of age
+$t-\tau_p\ge D_{\max}$ must already have arrived, so $\tau_p$ takes at most
+$D_{\max}$ values besides $\bot$. With $\tau\le t<H$,
+\[
+  N \;\le\; 3\,P\,(1+D_{\max})\,\frac{H(H+1)}{2} \;=\; O(P\,H^2 D_{\max}).
+\]
+So exact planning is polynomial in the horizon, even though a general belief
+lives in a continuous simplex. Each backup costs $O(|A|\cdot 3)$.
+\end{corollary}
+
+\paragraph{Check against the implementation.}
+On our hospital graph ($P=19$, $H=20$) the memoized planner visits the following numbers
+of states. Each count is the same for reversal costs 0, 10 and 20, because the
+reachable set covers every action, not only the optimal ones.
+\begin{center}
+\begin{tabular}{lrrr}
+\hline
+Delay profile & $D_{\max}$ & States visited & Bound (Cor.~\ref{cor:size}) \\
+\hline
+Immediate ($D=0$)         & 0 & 7{,}810  & 11{,}970 \\
+Default ($D\in\{0..3\}$) & 3 & 26{,}919 & 47{,}880 \\
+Fixed ($D=3$)             & 3 & 20{,}058 & 47{,}880 \\
+\hline
+\end{tabular}
+\end{center}
+In every cell, the largest pending-query age observed in the planner's table is
+$D_{\max}-1$, and every pending query satisfies $\tau_p>\tau$. Both match the argument
+above.
+
+\paragraph{Which assumptions the code satisfies, and what breaks without them.}
+The simulator draws delays from a random stream separate from the request status
+(A2). It enforces a single pending query (A3) and starts from a known active request.
+Lemma~\ref{lem:belief} survives \emph{lost} replies if losses are independent of $z$:
+non-arrival is still uninformative. It fails for \emph{noisy} reports, which leave the
+belief at $\tau$ non-degenerate and require carrying a likelihood-weighted belief. It
+also fails for delays that depend on the status, where non-arrival itself is evidence.
