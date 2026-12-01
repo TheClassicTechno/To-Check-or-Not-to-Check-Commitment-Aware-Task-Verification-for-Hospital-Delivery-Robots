@@ -16,6 +16,6 @@ All runs are single-threaded and CPU-only. Timings come from `time.perf_counter_
 Set up:
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
+python3 -m venv ~/.venvs/cs238 && source ~/.venvs/cs238/bin/activate   # outside the repo
 pip install -r requirements.txt
 ```
