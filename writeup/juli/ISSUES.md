@@ -31,7 +31,7 @@ request it queried 16 times at SUPPLY, then rushed to ALT and delivered to the w
 destination.
 
 Over the immediate-delay cells it queries 6.0 times per episode and scores 18.6, below
-its 24.4 under the default delays. It never once delivers correctly to ED (0 of 500
+its 22.5-24.4 under the default delays. It never once delivers correctly to ED (0 of 500
 episodes).
 
 This is a known weakness of myopic value of information, because it ignores the option
