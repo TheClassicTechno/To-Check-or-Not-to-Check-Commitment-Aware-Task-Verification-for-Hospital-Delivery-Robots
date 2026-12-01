@@ -43,6 +43,11 @@ REPLACEMENTS = [
     (r"\bJuli\b", "Author A"),
     (r"\bJolie\b", "Author B"),
     (r"\bSummer\b", "Author C"),
+    # Lowercase forms, e.g. the writeup/<name>/ folders. Applied to file paths
+    # too, so \input{../writeup/juli/...} still points at the renamed folder.
+    (r"\bjuli\b", "author_a"),
+    (r"\bjolie\b", "author_b"),
+    (r"\bsummer\b", "author_c"),
     (r"\b(summerrlli|jolieznli|TheClassicTechno|jolieli|julih|summerli)\b", "anonymous"),
     (r"(?i)stanford( university)?", "our institution"),
     (r"(?i)\bcs[ -]?238\b", "the course"),
@@ -86,6 +91,11 @@ def leftovers(out):
             found += [f"[{needle}] {line[:200]}" for line in result.stdout.splitlines()]
         elif result.returncode > 1:
             raise RuntimeError(f"grep failed: {result.stderr}")
+    for path in out.rglob("*"):  # file and folder names
+        rel = str(path.relative_to(out))
+        found += [f"[{needle}] path: {rel}" for needle in FORBIDDEN
+                  if re.search(rf"\b{re.escape(needle)}\b" if needle.isalpha() and len(needle) <= 6
+                               else re.escape(needle), rel, re.IGNORECASE)]
     return found
 
 
