@@ -154,3 +154,19 @@ class BeliefPlanner:
 
     def cache_size(self):
         return self._value.cache_info().currsize
+
+
+def num_positions(graph):
+    """Nodes plus mid-edge points: an edge of length L has L-1 interior
+    points in each direction."""
+    return len(graph.adj) + sum(L - 1 for L in graph.length.values())
+
+
+def state_bound(graph, horizon, delay_probs):
+    """Upper bound on planning states (t, position, s, tau, pending):
+    t < H, tau <= t, s in 3 states, and pending is None or a query of age
+    0..D_max-1 (an older one must already have arrived), so
+        N <= 3 * P * (1 + D_max) * H(H+1)/2.
+    """
+    d_max = max(d for d, p in delay_probs.items() if p > 0)
+    return 3 * num_positions(graph) * (1 + d_max) * horizon * (horizon + 1) // 2
