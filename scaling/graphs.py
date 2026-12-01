@@ -76,7 +76,7 @@ def generate_graph(n_nodes, seed, extra_edge_frac=0.3, max_tries=1000):
     else:
         raise RuntimeError("could not build a backbone")
     # ALT hangs off a non-terminal backbone node before the commitment edge.
-    edges[(rng.choice([*pre, J3]), ALT)] = L()
+    edges[(str(rng.choice([*pre, J3])), ALT)] = L()
     interior = [n for n in path if n not in TERMINALS]
     # Corridor nodes, each attached to an existing non-terminal node.
     for i in range(n_nodes - len({n for e in edges for n in e})):
