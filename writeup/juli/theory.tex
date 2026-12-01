@@ -82,7 +82,8 @@ $D_{\max}$ values besides $\bot$. With $\tau\le t<H$,
   N \;\le\; 3\,P\,(1+D_{\max})\,\frac{H(H+1)}{2} \;=\; O(P\,H^2 D_{\max}).
 \]
 So exact planning is polynomial in the horizon, even though a general belief
-lives in a continuous simplex. Each backup costs $O(|A|\cdot 3)$.
+lives in a continuous simplex. Each backup costs $O(|A|)$: an action has at most four
+successor states (no arrival, or arrival with one of three statuses).
 \end{corollary}
 
 \paragraph{Check against the implementation.}
