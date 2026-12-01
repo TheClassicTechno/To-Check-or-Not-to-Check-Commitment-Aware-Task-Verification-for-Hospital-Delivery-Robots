@@ -89,7 +89,7 @@ def run_graph(size, gid, seeds, scenarios):
     for policy in make_policies(rewards):
         if hasattr(policy, "setup"):
             try:
-                ms, peak = timed_setup(policy, graph, track_memory=policy.name == "belief_planner")
+                ms, _ = timed_setup(policy, graph)
             except SetupTimeout:
                 info["status"] = (f"{info['status']};" if info["status"] != "ok" else "") + \
                     f"setup_timeout:{policy.name}"
@@ -97,7 +97,9 @@ def run_graph(size, gid, seeds, scenarios):
             info[f"{policy.name}_setup_ms"] = ms
             if policy.name == "belief_planner":
                 info["planner_states"] = policy.cache_size()
-                info["planner_peak_mb"] = peak
+                # tracemalloc slows setup ~10x, so memory gets its own untimed pass.
+                info["planner_peak_mb"] = timed_setup(
+                    BeliefPlanner(DELAY_PROBS, rewards, HORIZON, T_Z), graph, track_memory=True)[1]
         timed, total_ns = TimedPolicy(policy), 0
         for seed in seeds:
             r = run_episode(timed, scenarios[seed], graph, rewards)
