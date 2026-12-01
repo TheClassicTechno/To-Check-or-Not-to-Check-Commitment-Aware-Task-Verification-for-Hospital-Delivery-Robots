@@ -26,6 +26,10 @@ DELAY_PROFILES = {
     "fixed_3": {3: 1.0},
 }
 REVERSAL_COSTS = (0, 10, 20)
+# Both arms also query when information is more than 3 steps old, so the
+# ablation asks whether the commitment term improves on info-age checking.
+# The Eq.-2-only results (no fallback) are kept at commit 3042839.
+INFO_AGE_THRESHOLD = 3
 EPISODE_FIELDS = (
     "delay_profile", "reversal_cost", "seed", "policy", "outcome", "total_reward",
     "travel_steps", "query_count", "reversals", "success", "incorrect_delivery",
@@ -124,9 +128,12 @@ def evaluate(seeds):
         scenarios = {seed: make_scenario(seed, HORIZON, T_Z, delay_probs) for seed in seeds}
         for cost in REVERSAL_COSTS:
             rewards = RewardConfig(reversal_cost=cost)
-            full = TimedPolicy(CommitmentPolicy(rewards, delay_probs, horizon=HORIZON))
+            full = TimedPolicy(CommitmentPolicy(
+                rewards, delay_probs, horizon=HORIZON, info_age_threshold=INFO_AGE_THRESHOLD
+            ))
             ablated = TimedPolicy(CommitmentPolicy(
-                rewards, delay_probs, commitment_weight=0, horizon=HORIZON
+                rewards, delay_probs, commitment_weight=0, horizon=HORIZON,
+                info_age_threshold=INFO_AGE_THRESHOLD,
             ))
             full_rows, ablated_rows = [], []
             for seed, scenario in scenarios.items():
