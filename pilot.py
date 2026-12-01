@@ -30,8 +30,9 @@ def first_change(z, state):
     return next((t for t, s in enumerate(z) if s == state), None)
 
 
-def main():
-    OUT.mkdir(exist_ok=True)
+def main(out=OUT):
+    out = Path(out)
+    out.mkdir(exist_ok=True)
     policies = [NeverQuery(), PeriodicQuery(3), InfoAgeQuery(3)]
     scenarios = {s: make_scenario(s, HORIZON) for s in SEEDS}
     rows = []
@@ -47,7 +48,7 @@ def main():
                 "episode_steps": r.steps,
                 "t_first_RED": first_change(scn.z, RED), "t_first_INV": first_change(scn.z, INV),
             })
-    with open(OUT / "pilot_episodes.csv", "w", newline="") as f:
+    with open(out / "pilot_episodes.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -79,8 +80,9 @@ def main():
               f"{s['unnecessary_travel_after_invalid_mean']:9.2f}")
     for p in policies:
         print(f"  {p.name}: {summary['policies'][p.name]['outcome_counts']}")
-    (OUT / "pilot_summary.json").write_text(json.dumps(summary, indent=2))
-    print(f"wrote {OUT/'pilot_episodes.csv'} and {OUT/'pilot_summary.json'}")
+    (out / "pilot_summary.json").write_text(json.dumps(summary, indent=2))
+    print(f"wrote {out/'pilot_episodes.csv'} and {out/'pilot_summary.json'}")
+    return rows
 
 
 if __name__ == "__main__":
