@@ -18,7 +18,7 @@ This project studies when a hospital delivery robot should verify that its task 
 See `progress_evidence.md` for test output and pilot numbers.
 
 ```bash
-python -m pytest -v     # 68 tests
+python -m pytest -v     # 73 tests
 python demo.py          # graph, belief example, 4 hand-checkable traces
 python pilot.py         # writes results/pilot_episodes.csv, results/pilot_summary.json
 python plot_graph.py    # writes figures/hospital_graph.png
@@ -33,7 +33,7 @@ Requirements: Python 3, NumPy, pytest, and Matplotlib (only for the figure). Eve
 | `request_model.py` | `T_Z`, belief prediction, timestamped delayed reports, one-query channel |
 | `simulator.py` | Graph, reversal rule, actions, rewards, `DeliveryEnv`, `run_episode` |
 | `policies.py` | `NeverQuery`, `PeriodicQuery`, `InfoAgeQuery`, and `Scripted` (for tests) |
-| `tests/` | pytest suites for the model and the simulator |
+| `tests/` | pytest suites for the model, the simulator, and the pilot |
 | `demo.py`, `pilot.py`, `plot_graph.py` | Reproducible scripts |
 | `results/`, `figures/` | Pilot output and graph figure |
 
