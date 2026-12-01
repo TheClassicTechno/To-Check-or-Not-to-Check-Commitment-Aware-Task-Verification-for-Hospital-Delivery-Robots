@@ -91,7 +91,8 @@ def run_graph(size, gid, seeds, scenarios):
             try:
                 ms, peak = timed_setup(policy, graph, track_memory=policy.name == "belief_planner")
             except SetupTimeout:
-                info["status"] = f"setup_timeout:{policy.name}"
+                info["status"] = (f"{info['status']};" if info["status"] != "ok" else "") + \
+                    f"setup_timeout:{policy.name}"
                 continue  # logged in graphs.csv, never dropped silently
             info[f"{policy.name}_setup_ms"] = ms
             if policy.name == "belief_planner":
