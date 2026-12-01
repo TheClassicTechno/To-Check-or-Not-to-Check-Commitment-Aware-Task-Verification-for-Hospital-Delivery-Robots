@@ -315,3 +315,21 @@ def test_policy_query_timing():
 def test_wait_or_query_at_supply_before_departure_is_not_a_return():
     env = play(DeliveryEnv(scn(delay=0)), [Action(WAIT), Action(QUERY)])
     assert not env.done and env.position == Position(SUPPLY)
+
+
+def test_unnecessary_travel_counts_moves_toward_delivery_after_invalidation():
+    # INV from t=1; never-query drives to ED. Hand count (steps to SUPPLY
+    # before -> after each move): t0 not INV; t1 1->2, t2 2->3, t3 3->4
+    # (J3->J4(1): back is shorter), t4 4->5, t5 5->6, t6 6->7 (ED). = 6.
+    r = run_episode(NeverQuery(), scn(1, INV))
+    assert r.outcome == "delivered_invalid" and r.travel_steps == 7
+    assert r.unnecessary_travel_after_invalid == 6
+
+
+def test_unnecessary_travel_zero_when_valid_or_moving_home():
+    assert run_episode(NeverQuery(), scn(1, RED)).unnecessary_travel_after_invalid == 0
+    # INV from t=2, robot turns back at J2 immediately: return moves don't count.
+    back = [M(J1), M(J2), Action(RETURN), Action(RETURN)]
+    r = run_episode(Scripted(back), scn(2, INV))
+    assert r.outcome == "returned_after_invalid"
+    assert r.unnecessary_travel_after_invalid == 0
