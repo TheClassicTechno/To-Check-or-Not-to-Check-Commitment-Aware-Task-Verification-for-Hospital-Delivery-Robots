@@ -1,4 +1,12 @@
-"""Implementation of proposal Eq. 2 and its reversal-term ablation."""
+"""Implementation of proposal Eq. 2 and its reversal-term ablation.
+
+Optional info-age fallback: with info_age_threshold=k, the policy also
+queries whenever its newest information is more than k steps old (the same
+rule as InfoAgeQuery). Eq. 2's delta assumes a change missed before J3-J4 is
+still discovered later; without a fallback the policy never queries after
+entering, so that assumption fails and missed changes become wrong
+deliveries. The default (None) keeps the original Eq.-2-only rule.
+"""
 
 import math
 
@@ -8,8 +16,10 @@ from simulator import ALT, ED, MOVE, QUERY, SUPPLY, Action, Position
 
 
 class CommitmentPolicy(Policy):
-    def __init__(self, rewards, delay_probs, *, commitment_weight=1.0, horizon=20):
+    def __init__(self, rewards, delay_probs, *, commitment_weight=1.0, horizon=20,
+                 info_age_threshold=None):
         self.rewards = rewards
+        self.info_age_threshold = info_age_threshold
         self.delay_probs = delay_probs
         self.commitment_weight = commitment_weight
         self.horizon = horizon
@@ -21,7 +31,7 @@ class CommitmentPolicy(Policy):
 
     def act(self, obs, graph):
         navigation = navigate(obs, graph)
-        if self._should_query(obs, graph):
+        if self._should_query(obs, graph) or self._info_too_old(obs):
             return Action(QUERY)
 
         entry, exit_node = graph.commit_edge
@@ -29,6 +39,11 @@ class CommitmentPolicy(Policy):
                 and navigation.target == exit_node):
             self.entered_commitment = True
         return navigation
+
+    def _info_too_old(self, obs):
+        if self.info_age_threshold is None or obs.query_pending:
+            return False
+        return obs.t - obs.last_report.sample_time > self.info_age_threshold
 
     def _should_query(self, obs, graph):
         if (self.entered_commitment or obs.query_pending
