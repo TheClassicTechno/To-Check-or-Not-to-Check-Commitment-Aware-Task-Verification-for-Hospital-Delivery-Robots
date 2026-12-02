@@ -1,13 +1,14 @@
-"""Tests for the optional lateness cost (RewardConfig.lateness_cost).
-Run: python -m pytest -q tests/test_lateness.py"""
+"""Tests for the optional lateness cost (RewardConfig.lateness_cost): every
+step that ends with the request still valid (z_{t+1} != INV) costs
+lateness_cost. Run: python -m pytest -q tests/test_lateness.py"""
 
 import numpy as np
 import pytest
 
 from belief_planner import BeliefPlanner
 from pomdp_baselines import QMDPPolicy
-from request_model import ACT, DELAY_PROBS, RED
-from simulator import (ALT, ED, J1, J2, J3, J4, MOVE, SUPPLY, Action, DeliveryEnv, HospitalGraph,
+from request_model import ACT, DELAY_PROBS, INV, RED
+from simulator import (ALT, ED, J1, J2, J3, J4, MOVE, Action, DeliveryEnv, HospitalGraph,
                        Position, RewardConfig, Scenario, make_scenario, run_episode)
 
 H = 20
@@ -32,30 +33,37 @@ def test_default_is_off():
     assert RewardConfig().lateness_cost == 0.0
 
 
-def test_correct_delivery_loses_lateness_per_step():
+def test_every_valid_step_is_charged():
     env = play(RewardConfig(lateness_cost=2.0), scn(), TO_ED)
     assert env.outcome == "delivered_correct_ED"
-    assert env.total_reward == pytest.approx(100 - 2 * 7 - 7)
+    assert env.total_reward == pytest.approx(100 - 7 - 2 * 7)
+    assert env.totals["lateness"] == pytest.approx(-14)
 
 
-def test_correct_alt_delivery_also_decays():
+def test_redirected_request_is_still_valid():
     env = play(RewardConfig(lateness_cost=2.0), scn(1, RED),
                [Action(MOVE, J1), Action(MOVE, J2), Action(MOVE, ALT), Action(MOVE, ALT)])
     assert env.outcome == "delivered_correct_ALT"
-    assert env.total_reward == pytest.approx(100 - 2 * 4 - 4)
+    assert env.total_reward == pytest.approx(100 - 4 - 2 * 4)
 
 
-def test_wrong_destination_is_not_affected():
-    env = play(RewardConfig(lateness_cost=2.0), scn(2, RED), TO_ED)
-    assert env.outcome == "wrong_destination"
-    assert env.total_reward == pytest.approx(-50 - 7)
+def test_steps_after_invalid_are_not_charged():
+    # z_1 = ACT (charged), z_2.. = INV (not charged).
+    env = play(RewardConfig(lateness_cost=2.0), scn(2, INV), TO_ED)
+    assert env.outcome == "delivered_invalid"
+    assert env.total_reward == pytest.approx(-20 - 7 - 2 * 1)
 
 
-def test_planner_terminal_payoff_matches_simulator():
-    p = BeliefPlanner(DELAY_PROBS, RewardConfig(lateness_cost=2.0), H)
-    assert list(p.terminal_payoff(ED, 7)) == [100 - 14, -50, -20]
-    assert list(p.terminal_payoff(ALT, 4)) == [-50, 100 - 8, -20]
-    assert list(p.terminal_payoff(SUPPLY, 9)) == [-60, -60, 0]
+def test_timeout_steps_are_charged():
+    env = play(RewardConfig(lateness_cost=2.0), scn(), [Action(MOVE, J1)] + [Action(MOVE, J2),
+               Action(MOVE, J1)] * 9 + [Action(MOVE, J2)])
+    assert env.outcome == "timeout"
+    assert env.totals["lateness"] == pytest.approx(-2 * 20)
+
+
+def test_zero_cost_adds_no_reward_term():
+    env = play(RewardConfig(), scn(), TO_ED)
+    assert "lateness" not in env.totals
 
 
 def test_planner_value_matches_simulation_with_lateness():
@@ -69,8 +77,8 @@ def test_planner_value_matches_simulation_with_lateness():
 
 def test_qmdp_still_upper_bounds_planner_with_lateness():
     rewards = RewardConfig(lateness_cost=2.0)
-    planner, qmdp, graph = BeliefPlanner(DELAY_PROBS, rewards, H), QMDPPolicy(DELAY_PROBS, rewards, H), \
-        HospitalGraph()
+    planner, qmdp = BeliefPlanner(DELAY_PROBS, rewards, H), QMDPPolicy(DELAY_PROBS, rewards, H)
+    graph = HospitalGraph()
     planner.setup(graph)
     qmdp.setup(graph)
     for t in range(0, H, 3):
@@ -78,3 +86,19 @@ def test_qmdp_still_upper_bounds_planner_with_lateness():
             exact = planner.value(t, pos, ACT, 0, None)
             upper = float(planner.belief(ACT, 0, t) @ [qmdp.value(t, pos, z) for z in range(3)])
             assert upper >= exact - 1e-9
+
+
+def test_lateness_removes_hedge_point_stall():
+    """Immediate replies, request active throughout: without lateness the
+    planner parks one step toward ALT and delivers at t=17; with cost 2 it
+    goes straight through and delivers at t=10 (see writeup/juli/ISSUES.md)."""
+    always = Scenario(tuple([ACT] * (H + 1)), tuple([0] * H))
+    arrival = {}
+    for cost in (0.0, 2.0):
+        rewards = RewardConfig(reversal_cost=10, lateness_cost=cost)
+        planner = BeliefPlanner({0: 1.0}, rewards, H)
+        planner.setup(HospitalGraph())
+        r = run_episode(planner, always, HospitalGraph(), rewards)
+        assert r.outcome == "delivered_correct_ED"
+        arrival[cost] = r.steps
+    assert arrival == {0.0: 17, 2.0: 10}
