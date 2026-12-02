@@ -1,13 +1,14 @@
 """Evaluate POMCP (pomcp.py) against the exact planner.
 
 Usage:
-    python run_pomcp.py --tune    # pick UCB constant and rollout on seeds 0-199
+    python run_pomcp.py --tune [--tune-sims N]  # pick c and rollout for budget N on seeds 0-199
     python run_pomcp.py --smoke   # chosen setting, default delay, reversal 10, seeds 0-19
     python run_pomcp.py           # chosen setting, main grid, seeds 1000-1499, each budget
 
 Tuning uses seeds 0-199, which are disjoint from the evaluation seeds, at
-the default delay and reversal cost 10 with 1,000 simulations per decision.
-The best (c, rollout) by mean reward is then fixed for every evaluation run.
+the default delay and reversal cost 10. Each simulation budget is tuned
+separately (--tune --tune-sims N), and its best (c, rollout) by mean reward
+is used for every evaluation run at that budget.
 Episodes run in parallel worker processes. Each episode's POMCP is seeded
 with the episode seed, so results do not depend on scheduling. decision_ms
 is measured inside each worker; with several workers sharing the CPU it is
@@ -88,9 +89,18 @@ def write_csv(path, rows, fields):
         w.writerows(rows)
 
 
-def chosen_setting():
-    """Best (c, rollout) from tuning.csv."""
-    rows = list(csv.DictReader(open(OUT / "tuning.csv")))
+def tuning_path(n_sims):
+    return OUT / ("tuning.csv" if n_sims == TUNE_SIMS else f"tuning_{n_sims}.csv")
+
+
+def chosen_setting(n_sims):
+    """Best (c, rollout) for this budget, from its own tuning run on the
+    held-out seeds (a constant tuned at one budget does not transfer: c=10
+    is best at 1,000 simulations but c=100 is far better at 10,000)."""
+    path = tuning_path(n_sims)
+    if not path.exists():
+        raise SystemExit(f"{path} missing: run --tune --tune-sims {n_sims} first")
+    rows = list(csv.DictReader(open(path)))
     best = max(rows, key=lambda r: float(r["mean_reward"]))
     return float(best["c"]), best["rollout"]
 
@@ -120,7 +130,6 @@ def main():
                   f"[{r['reward_ci_low']:.1f}, {r['reward_ci_high']:.1f}]")
         return
 
-    c, rollout = chosen_setting()
     if args.smoke:
         cells, seeds, budgets, prefix = [("default", 10)], SMOKE_SEEDS, [TUNE_SIMS], "smoke_"
     else:
@@ -128,16 +137,17 @@ def main():
         seeds, budgets, prefix = EVALUATION_SEEDS, args.budgets, ""
     rows = []
     for n_sims in budgets:
+        c, rollout = chosen_setting(n_sims)
         jobs = [(p, cost, s, n_sims, c, rollout) for p, cost in cells for s in seeds]
         rows += run_jobs(jobs)
-        print(f"budget {n_sims}: {len(rows)} rows", flush=True)
+        print(f"budget {n_sims} (c={c}, rollout={rollout}): {len(rows)} rows", flush=True)
     keys = [(r["delay_profile"], r["reversal_cost"], r["seed"], r["policy"]) for r in rows]
     if len(keys) != len(set(keys)):
         raise RuntimeError("duplicate episode keys")
     write_csv(OUT / f"{prefix}episodes.csv", rows, list(EPISODE_FIELDS))
     summary = summarize(rows, ["delay_profile", "reversal_cost", "policy"])
     write_csv(OUT / f"{prefix}summary.csv", summary, list(summary[0]))
-    print(f"done: {len(rows)} unique rows (c={c}, rollout={rollout})")
+    print(f"done: {len(rows)} unique rows")
 
 
 if __name__ == "__main__":
