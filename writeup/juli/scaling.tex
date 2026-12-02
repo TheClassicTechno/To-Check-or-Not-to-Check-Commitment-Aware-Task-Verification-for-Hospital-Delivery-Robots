@@ -59,13 +59,16 @@ setup alone. QMDP's table takes 0.03--0.13\,s. Exact planning costs a few second
 remains practical at 100 nodes. Its advantage over the cheaper model-based rule is
 modest but consistent.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{results/scaling/scaling.png}
+% Works from the repo root and from paper/ (where main.tex lives).
+\IfFileExists{results/scaling/scaling.png}%
+  {\includegraphics[width=\textwidth]{results/scaling/scaling.png}}%
+  {\includegraphics[width=\textwidth]{../results/scaling/scaling.png}}
 \caption{Left: mean reward (95\% CI, 2{,}000 episodes per bar) by policy and graph
 size. Right: exact-planner setup time against states visited, one point per graph.}
 \label{fig:scaling}
-\end{figure}
+\end{figure*}
 
 \paragraph{Caveat.}
 The heuristic baselines call the simulator's shortest-route code at every step, so
