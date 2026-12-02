@@ -108,3 +108,15 @@ def test_voi_gain_matches_definition():
     direct = p.w.q_value(2, Position(J2), ACT, 0, None, Action(QUERY)) - max(
         p.w.q_value(2, Position(J2), ACT, 0, None, a) for a in p.w.legal_actions(Position(J2), None))
     assert np.isclose(gain, direct)
+
+
+def test_no_query_value_matches_simulation():
+    """W(0) is the expected reward of acting greedily on W without querying."""
+    rewards = RewardConfig(reversal_cost=10, query_cost=1e6)
+    policy = VOIMyopicPolicy(DELAY_PROBS, rewards, 20)
+    graph = HospitalGraph()
+    w0 = policy.setup(graph)
+    results = [run_episode(policy, make_scenario(s, 20), graph, rewards) for s in range(1000, 1500)]
+    x = np.array([r.total_reward for r in results])
+    assert sum(r.query_count for r in results) == 0
+    assert abs(x.mean() - w0) < 3 * x.std(ddof=1) / np.sqrt(len(x))
