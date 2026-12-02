@@ -4,6 +4,14 @@ Branch `research/juli-planning`, started from `d0ba674`. Covers J1 (theory), J2 
 myopic VOI baselines), J3 (scaling study) and J4 (scaling section). Open problems in
 shared code are in `ISSUES.md`.
 
+On Dec 2, Juli also asked for the three items first listed as out of scope:
+- the lateness penalty;
+- standard POMDP solvers (POMCP and SARSOP);
+- the paper-integration fixes.
+
+These are in the sections marked **Dec 2** below. Some of them go beyond the package's
+file list (see "Beyond the original package").
+
 ## Environment
 
 - Apple M5, macOS 26.2, one process (no parallelism).
@@ -11,11 +19,23 @@ shared code are in `ISSUES.md`.
 - The figure was drawn in a separate venv (numpy 2.5.5, matplotlib 3.11.2), because the
   system Python has no matplotlib.
 - pdflatex was used for compile checks.
+- POMCP runs use 8 worker processes on the 10-core M5, so its decision times are
+  approximate.
+- SARSOP ran single-threaded with the machine otherwise idle.
+- **SARSOP binary.** `pomdpsol` is from https://github.com/AdaCompNUS/sarsop (commit
+  d914110). It is built outside the repo, because macOS on arm64 needs three local
+  fixes:
+  - drop the x86 flags:
+    `make pomdpsol CFLAGS='-g -w -O3 $(INCDIR) -std=gnu89 -Wno-implicit-function-declaration' CXXFLAGS='-g -w -O3 $(INCDIR) -std=c++11'`;
+  - in `src/MathLib/SparseMatrix.h`, change `SparseCol(): _begin(NULL), _end(NULL)`
+    to `SparseCol(): _begin(), _end()`.
+
+  The build was checked on the bundled Tiger.pomdp: 19.371, the known optimum.
 
 ## Commands run
 
 ```
-python -m pytest -q                       # 119 passed, 60 subtests passed (29 s)
+python -m pytest -q                       # 146 passed, 60 subtests passed (17 s)
 python run_pomdp_baselines.py --smoke
 python run_pomdp_baselines.py             # 9 cells x 500 seeds x 2 policies
 python -m scaling.run --smoke
@@ -24,6 +44,12 @@ python -m scaling.retime                  # re-times planner setup without trace
 python -m scaling.run --summary-only      # rebuilds summary.csv (adds setup_timeouts)
 python -m scaling.plot                    # results/scaling/scaling.png (needs matplotlib)
 python writeup/juli/query_structure.py    # when querying is optimal (gap G4), ~1 min
+# Dec 2
+python run_lateness.py --smoke; python run_lateness.py      # 126,000 episodes, ~10 min
+python run_sarsop.py --sarsop-bin PATH/pomdpsol [--smoke]   # 9 cells x 10/60 s, ~17 min
+python run_sarsop.py --refresh-exact                        # adds exact discounted value
+python run_pomcp.py --tune [--tune-sims 100|10000 ...]      # per-budget tuning, seeds 0-199
+python run_pomcp.py [--smoke]                               # 9 cells x 3 budgets x 500 seeds
 ```
 
 theory.tex and scaling.tex were compile-checked together through a small wrapper (amsthm
@@ -37,6 +63,9 @@ and graphicx), with no warnings.
 | `results/scaling/episodes.csv` | 42,000 (3 sizes x 10 graphs x 7 policies x 200 seeds) |
 | `results/scaling/graphs.csv` | 30 graphs, all status `ok` (no setup timeouts) |
 | `results/scaling/smoke_episodes.csv` | 280 |
+| `results/lateness/episodes.csv` | 126,000 (9 cells x 4 lateness costs x 7 policies x 500) |
+| `results/sarsop/episodes.csv` | 9,000 (9 cells x 2 time limits x 500) |
+| `results/pomcp/episodes.csv` | 13,500 (9 cells x 3 budgets x 500) |
 
 ## Key numbers
 
@@ -95,6 +124,48 @@ query has τp > τ.
   J2 or at J2->ALT(1), a hedge point. None are at SUPPLY.
 - In theory.tex, with Table `tab:threshold`.
 
+**Dec 2: lateness cost** (`RewardConfig.lateness_cost`, `run_lateness.py`, `lateness.tex`).
+- **The rule.** Every step that ends with the request still valid costs c. At c = 0
+  the results are byte-identical: all 31,500 overlapping episodes match.
+- **The hedge stall goes away once c is large enough**, and the required c grows with
+  the reversal cost:
+
+  | Reversal cost | Immediate replies: stall gone at | Fixed 3-step delay |
+  | --- | --- | --- |
+  | 0 | c = 1 | never stalled |
+  | 10 | c = 2 | c = 1 |
+  | 20 | c = 4 | c = 2 |
+
+- **Default delay is the exception.** 35% of episodes still wait at the hedge point
+  for a reply in flight.
+- **No policy beats the planner** in any of the 36 cells (worst paired z = −0.14).
+
+**Dec 2: SARSOP** (`sarsop_baseline.py`, `run_sarsop.py`, `solvers.tex`).
+- **The exported model.** A flat POMDP with 1,274 states for immediate replies and
+  4,955 / 4,904 for the default and fixed-3 delays. A test propagates the planner's
+  policy through it exactly, and reproduces V0 to 1e-9.
+- **Bounds.** All 18 runs bracket the exact discounted optimum (γ = 0.9999). In 11 of
+  them the lower bound equals it to 4 decimals.
+- **Immediate replies** converge in about 0.15 s.
+- **Delayed replies** still have a gap of 0–1.63 after 60 s.
+- **The 60 s policies** match the planner on every episode in 8 of 9 cells. In the
+  ninth (default delay, reversal cost 10), the difference is −0.49 ± 0.67.
+- **Planner setup** takes 60–320 ms per cell.
+
+**Dec 2: POMCP** (`pomcp.py`, `run_pomcp.py`).
+- **Root belief is sampled exactly**, and the generative model is tested against the
+  simulator.
+- **Tuning** was done separately per budget on seeds 0–199 (shortest-route rollout):
+  c = 100 at 100 simulations, c = 10 at 1,000, and c = 100 at 10,000.
+- **Gap to the planner** (all significant):
+  - 100 simulations: 17–31;
+  - 1,000 simulations: 19–30;
+  - 10,000 simulations: 5–15, mean 9.5, at 2–5 s per episode.
+- **Against myopic VOI at 10,000 simulations:** +16 with immediate replies, a tie at
+  the default delay, and −13 with the fixed 3-step delay.
+- **Where it loses.** At 1,000 simulations, 39% of its regret is committing to ALT
+  from the hedge point (a rollout bias).
+
 ## Checks beyond the unit tests
 
 - **The exact planner's value matches simulation.** Its V(0) equals the simulated mean
@@ -127,7 +198,50 @@ query has τp > τ.
    decisions. VOI builds its table lazily inside `act()`, so its setup time alone would
    understate its cost.
 
+## Beyond the original package (Dec 2, at Juli's request)
+
+- **`simulator.py` was edited**, although it is read-only under the shared rules. The
+  edit is additive and defaults off: one `RewardConfig` field and one reward term.
+  At c = 0 every existing result is identical. No teammate branch touches the file,
+  so the merge is clean.
+- **New files outside the package list:**
+  - code: `pomcp.py`, `sarsop_baseline.py`, `run_lateness.py`, `run_pomcp.py`,
+    `run_sarsop.py`;
+  - tests: `tests/test_lateness.py`, `tests/test_pomcp.py`, `tests/test_sarsop.py`;
+  - results: `results/lateness/`, `results/pomcp/`, `results/sarsop/`;
+  - writeup: `writeup/juli/lateness.tex`, `writeup/juli/solvers.tex`.
+
+  No teammate creates files with these names.
+- **`belief_planner.py`** gained an optional `discount` (default 1.0, which gives
+  identical results), used to check SARSOP's bounds.
+- **For Jolie at integration:** add
+  `\teaminput{../writeup/juli/lateness.tex}{}` and
+  `\teaminput{../writeup/juli/solvers.tex}{}` to `paper/main.tex`. Both were
+  compile-checked inside her paper with 0 errors and resolved citations.
+
 ## What failed or was fixed along the way
+
+- **Lateness as a decaying delivery reward (rejected).** This was tried first. It made
+  stalling worse: at a decay of 8 the planner timed out on purpose. The per-step rule
+  replaced it before any results were committed.
+- **SARSOP needs a discount below 1.** The first attempt, with γ = 1, failed an
+  assertion inside SARSOP, so the model uses γ = 0.9999. My first discounted reference
+  also discounted the terminal payoff one step too many, which put 14 of 18 bound
+  intervals apparently "outside". With the file's convention, all 18 bracket the
+  optimum.
+- **Two paper-integration bugs, found by compiling Jolie's AAAI paper with my
+  sections:**
+  - theorem environments were undefined (they are now defined only if missing, with
+    no amssymb needed);
+  - the figure path was wrong from `paper/` (it now uses `\IfFileExists`, and the
+    figure is `figure*` so it spans both columns).
+- **A POMCP constant tuned at one budget did not transfer.** The first full run used
+  c = 10, tuned at 1,000 simulations, for every budget, and 10,000 simulations
+  plateaued at the 1,000 level. A look at the root search tree showed under-exploration:
+  visit counts frozen after the first thousand simulations. Re-tuning at 10,000 picked
+  c = 100 and cut the mean gap at 10,000 simulations from 23.8 to 9.5. The c = 10 run
+  was never committed. The rerun
+  reproduces the 1,000-simulation rows exactly.
 
 - **Inflated setup times (fixed).** The first full scaling run timed planner setup
   with tracemalloc on. This inflated setup about 10x: 13–68 s instead of 1.4–6.8 s.
@@ -154,16 +268,13 @@ query has τp > τ.
 
 - **File location.** `query_structure.py` and its two CSVs live in `writeup/juli/`,
   because rule 2 limits me to my own paths. Move them at integration if preferred.
-- **Figure path for integration (Jolie).** scaling.tex uses
-  `results/scaling/scaling.png` relative to the repo root. `paper/main.tex` needs
-  `\graphicspath{{../}}` or a `../` prefix.
-- **Online and point-based solvers (G3).** No POMCP, DESPOT or SARSOP. The planner is
-  exact here, so these would only matter as approximate comparisons at larger scale.
+- **DESPOT was not run.** POMCP and SARSOP already cover the online and offline
+  families.
+- **SARSOP and POMCP were run only on the 7-node graph.** The scaling graphs were not
+  used.
 - **Query-structure claims are empirical**, measured on the 7-node graph. There is no
   proof of a threshold, and it does not always hold (27 exceptions).
 
-- **Lateness penalty.** Not added; see ISSUES.md #1. It changes `simulator.py`, so it
-  is a team decision.
 - **Graph-level confidence intervals.** Scaling CIs resample episodes. They do not
   account for between-graph variation.
 - **Heuristic decision times.** The heuristics' decision_ms on large graphs mostly
