@@ -24,13 +24,15 @@ def planner_action(p, t, pos, s, tau, tp):
 
 
 @pytest.mark.parametrize("profile", PROFILES)
-def test_flat_model_reproduces_planner_value_exactly(profile):
+@pytest.mark.parametrize("gamma", [1.0, 0.9])
+def test_flat_model_reproduces_planner_value_exactly(profile, gamma):
     """Run the exact planner's policy inside the flat model, propagating the
-    whole distribution (no sampling). Its expected return must equal the
-    planner's own value V0, so the two models are the same POMDP."""
+    whole distribution (no sampling). Its expected (discounted) return must
+    equal the planner's own value V0, so the two models are the same POMDP
+    under the same discount convention as the exported file."""
     delays = PROFILES[profile]
     rewards = RewardConfig(reversal_cost=10, lateness_cost=1.0)
-    planner = BeliefPlanner(delays, rewards, H)
+    planner = BeliefPlanner(delays, rewards, H, discount=gamma)
     v0 = planner.setup(GRAPH)
     fm = FlatModel(GRAPH, delays, rewards, H)
     # key: (flat state, last report status, its sample time, pending sample time)
@@ -42,7 +44,7 @@ def test_flat_model_reproduces_planner_value_exactly(profile):
             a = planner_action(planner, t, pos, s, tau, tp)
             tp1 = t + 1 if a.kind == QUERY else tp
             for p, s1, r in fm.outcomes(state, a):
-                value += w * p * r
+                value += w * p * r * gamma ** t
                 if s1 == END:
                     continue
                 obs = fm.observation(s1)
@@ -88,3 +90,11 @@ def test_parse_bounds_reads_last_row():
  2.25    33      936      19.3711    19.3721    0.000976551 5        21
 """
     assert parse_bounds(log) == (2.25, 19.3711, 19.3721)
+
+
+def test_discounted_planner_matches_sarsop_reference_values():
+    """Values that SARSOP's converged bounds bracket (results/sarsop/bounds.csv)."""
+    expected = {("immediate", 10): 39.3908, ("default", 10): 30.5104, ("fixed_3", 10): 16.8295}
+    for (profile, cost), v in expected.items():
+        p = BeliefPlanner(PROFILES[profile], RewardConfig(reversal_cost=cost), H, discount=0.9999)
+        assert p.setup(GRAPH) == pytest.approx(v, abs=1e-4)
