@@ -56,7 +56,7 @@ class QMDPPolicy:
             new_pos, rev = m.advance(pos, action.target)
             r = -self.R.move_cost - (self.R.reversal_cost if rev else 0.0)
             if new_pos.at_node and new_pos.u in TERMINAL_NODES:
-                return r + float(self.T[z] @ m.payoff[new_pos.u])
+                return r + float(self.T[z] @ m.terminal_payoff(new_pos.u, t1))
         else:  # WAIT or QUERY: stay put; a query buys nothing when z is known
             new_pos = pos
             r = -(self.R.wait_cost if action.kind == WAIT else self.R.query_cost)

@@ -50,6 +50,11 @@ class BeliefPlanner:
         # Terminal payoff per node and true status (same rule as the simulator).
         self.payoff = {n: np.array([self._terminal(n, z) for z in range(3)])
                        for n in TERMINAL_NODES}
+        # 1 where arriving at node with status z is a correct delivery.
+        self.correct = {
+            n: np.array([DeliveryEnv._arrival_outcome(n, z).startswith("delivered_correct")
+                         for z in range(3)], dtype=float)
+            for n in TERMINAL_NODES}
         self._value = lru_cache(maxsize=None)(self._value_uncached)
 
     # ---- model pieces -----------------------------------------------------
@@ -63,6 +68,11 @@ class BeliefPlanner:
             "returned_after_invalid": self.R.return_invalid,
             "abandoned_valid": self.R.abandon_valid,
         }[outcome]
+
+    def terminal_payoff(self, node, t):
+        """Reward per true status for arriving at `node` at time t; a correct
+        delivery loses lateness_cost per elapsed step, as in the simulator."""
+        return self.payoff[node] - self.R.lateness_cost * t * self.correct[node]
 
     def belief(self, s, tau, t):
         """b_t = one_hot(s) T^(t - tau)."""
@@ -107,7 +117,7 @@ class BeliefPlanner:
             if new_pos.at_node and new_pos.u in TERMINAL_NODES:
                 # Scored with the belief about z_{t+1}; an unseen pending reply
                 # is averaged out, so it does not change the expectation.
-                return r + float(self.belief(s, tau, t1) @ self.payoff[new_pos.u])
+                return r + float(self.belief(s, tau, t1) @ self.terminal_payoff(new_pos.u, t1))
         elif action.kind == WAIT:
             new_pos, r = pos, -self.R.wait_cost
         else:  # QUERY
