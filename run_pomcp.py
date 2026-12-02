@@ -101,14 +101,20 @@ def main():
     mode.add_argument("--tune", action="store_true")
     mode.add_argument("--smoke", action="store_true")
     parser.add_argument("--budgets", type=int, nargs="+", default=list(BUDGETS))
+    parser.add_argument("--tune-sims", type=int, default=TUNE_SIMS,
+                        help="simulations per decision while tuning (output tuning_<n>.csv "
+                             "unless it is the default)")
+    parser.add_argument("--tune-c", type=float, nargs="+", default=list(TUNE_C))
+    parser.add_argument("--tune-rollouts", nargs="+", default=list(ROLLOUTS))
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
 
     if args.tune:
-        jobs = [("default", 10, s, TUNE_SIMS, c, ro) for c in TUNE_C for ro in ROLLOUTS
-                for s in TUNE_SEEDS]
+        jobs = [("default", 10, s, args.tune_sims, c, ro) for c in args.tune_c
+                for ro in args.tune_rollouts for s in TUNE_SEEDS]
         summary = summarize(run_jobs(jobs), ["rollout", "c"])
-        write_csv(OUT / "tuning.csv", summary, list(summary[0]))
+        name = "tuning.csv" if args.tune_sims == TUNE_SIMS else f"tuning_{args.tune_sims}.csv"
+        write_csv(OUT / name, summary, list(summary[0]))
         for r in sorted(summary, key=lambda r: -r["mean_reward"]):
             print(f"{r['rollout']:7s} c={r['c']:5.0f} reward={r['mean_reward']:6.2f} "
                   f"[{r['reward_ci_low']:.1f}, {r['reward_ci_high']:.1f}]")
