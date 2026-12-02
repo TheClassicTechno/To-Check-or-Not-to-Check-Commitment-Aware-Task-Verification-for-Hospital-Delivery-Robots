@@ -11,8 +11,11 @@ SARSOP needs a discount factor below 1, so the model is written with
 DISCOUNT = 0.9999. Over at most 20 steps this changes any return by under
 0.2%. The bounds SARSOP reports are for that discounted problem; the
 policies are evaluated undiscounted in the real simulator, like every other
-policy. The exact planner's (undiscounted) value is recorded next to the
-bounds for comparison.
+policy. Next to the bounds we record the exact planner's value both
+undiscounted (exact_value) and with the same discount and convention as the
+file (exact_discounted_value); SARSOP's bounds must bracket the latter.
+--refresh-exact recomputes both columns of an existing bounds.csv without
+running the solver.
 
 Writes results/sarsop/ (smoke_ prefix for --smoke):
     bounds.csv    per (cell, time limit): states, solver time, lower and upper
@@ -49,6 +52,29 @@ def solve(bin_path, model, limit, workdir, tag):
     return policy, parse_bounds(log.read_text())
 
 
+def exact_discounted(profile, cost, graph):
+    planner = BeliefPlanner(DELAY_PROFILES[profile], RewardConfig(reversal_cost=cost), HORIZON,
+                            discount=DISCOUNT)
+    return planner.setup(graph)
+
+
+def refresh_exact(path):
+    """Recompute the exact-value columns of a saved bounds.csv."""
+    rows = list(csv.DictReader(open(path)))
+    graph = HospitalGraph()
+    for r in rows:
+        profile, cost = r["delay_profile"], int(r["reversal_cost"])
+        r["exact_value"] = BeliefPlanner(DELAY_PROFILES[profile], RewardConfig(reversal_cost=cost),
+                                         HORIZON).setup(graph)
+        r["exact_discounted_value"] = exact_discounted(profile, cost, graph)
+        inside = float(r["lower_bound"]) - 1e-3 <= r["exact_discounted_value"] <= \
+            float(r["upper_bound"]) + 1e-3
+        print(f"{profile} {cost} {r['time_limit_s']}s: [{r['lower_bound']}, {r['upper_bound']}] "
+              f"exact discounted {r['exact_discounted_value']:.4f} {'ok' if inside else 'OUTSIDE'}")
+    fields = list(rows[0])
+    write_csv(path, rows, fields)
+
+
 def summarize(rows):
     groups = {}
     for r in rows:
@@ -76,9 +102,15 @@ def write_csv(path, rows, fields):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sarsop-bin", required=True)
+    parser.add_argument("--sarsop-bin")
+    parser.add_argument("--refresh-exact", action="store_true")
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
+    if args.refresh_exact:
+        refresh_exact(OUT / ("smoke_bounds.csv" if args.smoke else "bounds.csv"))
+        return
+    if not args.sarsop_bin:
+        parser.error("--sarsop-bin is required to solve")
     if args.smoke:
         cells, limits, seeds, prefix = [("default", 10)], (10,), SMOKE_SEEDS, "smoke_"
     else:
@@ -99,6 +131,7 @@ def main():
                                "time_limit_s": limit, "states": len(model.states),
                                "solver_time_s": t, "lower_bound": lo, "upper_bound": hi,
                                "exact_value": exact,
+                               "exact_discounted_value": exact_discounted(profile, cost, graph),
                                "alpha_vectors": len(load_policy(policy_path)[0])})
                 policy = TimedPolicy(SARSOPPolicy(model, policy_path, name=f"sarsop_{limit}s"))
                 for seed, scn in scenarios.items():
