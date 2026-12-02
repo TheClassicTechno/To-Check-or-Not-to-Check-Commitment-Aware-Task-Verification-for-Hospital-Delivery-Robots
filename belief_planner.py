@@ -39,8 +39,12 @@ from simulator import (MOVE, QUERY, SUPPLY, TERMINAL_NODES, WAIT, Action, Delive
 class BeliefPlanner:
     name = "belief_planner"
 
-    def __init__(self, delay_probs, rewards=None, horizon=20, T=T_Z):
+    def __init__(self, delay_probs, rewards=None, horizon=20, T=T_Z, discount=1.0):
         self.R = rewards or RewardConfig()
+        # Multiplies future values only (the step's own reward, including a
+        # terminal payoff, is not discounted). 1.0 is the undiscounted problem
+        # the simulator scores; <1 matches solvers that need it (run_sarsop.py).
+        self.gamma = discount
         self.H = horizon
         self.T = np.asarray(T, dtype=float)
         self.delay = {int(d): float(p) for d, p in delay_probs.items() if p > 0}
@@ -119,7 +123,7 @@ class BeliefPlanner:
         if t1 >= self.H:
             return r + self.R.timeout
         if tp is None:
-            return r + self._value(t1, new_pos, s, tau, None)
+            return r + self.gamma * self._value(t1, new_pos, s, tau, None)
         # Branch on whether the pending reply arrives at t1, and on what it says.
         q = self.arrival_prob(tp, t1)
         future = (1 - q) * self._value(t1, new_pos, s, tau, tp) if q < 1 else 0.0
@@ -127,7 +131,7 @@ class BeliefPlanner:
             b_tp = self.belief(s, tau, tp)  # distribution of the reported status
             future += q * sum(b_tp[j] * self._value(t1, new_pos, j, tp, None)
                               for j in range(3) if b_tp[j] > 0)
-        return r + future
+        return r + self.gamma * future
 
     def _value_uncached(self, t, pos, s, tau, tp):
         return max(self.q_value(t, pos, s, tau, tp, a) for a in self.legal_actions(pos, tp))
