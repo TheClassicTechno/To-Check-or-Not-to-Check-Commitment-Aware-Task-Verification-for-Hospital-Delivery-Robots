@@ -34,3 +34,46 @@ delayed-reply cells, where SARSOP used its full minute. So on this problem a mod
 point-based solver also finds a near-optimal policy. The compact statistic makes
 exact planning two orders of magnitude cheaper, and it certifies optimality
 instead of leaving a bound gap.
+
+\paragraph{POMCP.}
+Our POMCP uses the same generative model as the simulator (a test checks that a
+fixed action script earns the same mean reward in both). Because the exact belief
+is available (Lemma~\ref{lem:belief}), it samples the root state exactly at each
+decision, so it never suffers particle deprivation. The rollout moves along a
+shortest route to ED and never queries; a uniformly random rollout was worse at
+both budgets where we tried it (100 and 1{,}000). The UCB constant $c$ is tuned separately for each budget on
+seeds 0--199, which are disjoint from the evaluation seeds. The best $c$ is 100 at
+100 and 10{,}000 simulations per decision, and 10 at 1{,}000. A constant tuned at
+one budget does not transfer: with $c=10$, 10{,}000 simulations scored no better
+than 1{,}000.
+
+Table~\ref{tab:pomcp} shows that POMCP improves with budget but stays well below the
+exact planner, which is significantly better in every cell. At 10{,}000 simulations
+per decision (2--5\,s per episode, on 8 worker processes) the gap is 5--7 reward
+for immediate replies, 7--9 for the default delay and 14--15 for the fixed 3-step
+delay. At that budget POMCP beats myopic VOI by about 16 with immediate replies, ties
+it at the default delay, and trails it by about 13 with the fixed 3-step delay. An
+analysis of its decisions (60 episodes at 1{,}000 simulations, default delay)
+attributes 39\% of its regret against the exact Q-values to one choice. From the
+hedge point it commits to ALT, because an immediate delivery is scored exactly while
+every other action is scored by a weak rollout. Long, sparsely rewarded
+information-gathering plans with delayed observations are a known hard case for
+sample-based tree search. The exact planner avoids the problem by enumerating the
+compact statistic.
+
+\begin{table}[t]
+\centering
+\caption{Mean reward of POMCP (shortest-route rollout, $c$ tuned per budget) and of
+the exact planner, at reversal cost 10. 500 episodes per entry. Seconds per episode
+in parentheses.}
+\label{tab:pomcp}
+\begin{tabular}{lcccc}
+\hline
+Delay & POMCP 100 & POMCP 1{,}000 & POMCP 10{,}000 & Exact \\
+\hline
+Immediate & 10.8 (0.03) & 11.2 (0.5) & 35.5 (4.6) & 40.6 \\
+Default   &  2.9 (0.06) &  4.9 (0.5) & 23.8 (4.1) & 31.1 \\
+Fixed 3   &  0.6 (0.03) & $-2.2$ (0.4) & 1.9 (1.9) & 17.2 \\
+\hline
+\end{tabular}
+\end{table}
