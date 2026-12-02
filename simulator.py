@@ -173,8 +173,9 @@ class RewardConfig:
     wait_cost: float = 1.0
     query_cost: float = 2.0
     reversal_cost: float = 10.0
-    # Urgency: a correct delivery arriving at time t earns
-    # correct_delivery - lateness_cost * t. 0 (the default) disables it.
+    # Urgency: every step that ends with the request still valid (ACT or RED)
+    # costs lateness_cost, including the arrival step and steps up to a
+    # timeout. 0 (the default) disables it.
     lateness_cost: float = 0.0
 
 
@@ -327,6 +328,8 @@ class DeliveryEnv:
         # Time advances; the hidden status moves to z_{t+1}.
         self.t = t + 1
         z_next = self.true_status
+        if self.R.lateness_cost and z_next != INV:
+            reward["lateness"] = -self.R.lateness_cost
         if concrete.kind == QUERY:
             delay = self.scn.delays[self.queries_sent]
             self.channel.send(z_next, tau=self.t, delay=delay)
@@ -352,7 +355,7 @@ class DeliveryEnv:
             self.done = True
             reward["terminal"] = self._terminal_reward(self.outcome)
         for k, v in reward.items():
-            self.totals[k] += v
+            self.totals[k] = self.totals.get(k, 0.0) + v
 
         self.trace.append({
             "t": t, "action": str(action), "resolved": str(concrete),
@@ -380,10 +383,9 @@ class DeliveryEnv:
 
     def _terminal_reward(self, outcome):
         R = self.R
-        on_time = R.correct_delivery - R.lateness_cost * self.t  # self.t = arrival time
         return {
-            "delivered_correct_ED": on_time,
-            "delivered_correct_ALT": on_time,
+            "delivered_correct_ED": R.correct_delivery,
+            "delivered_correct_ALT": R.correct_delivery,
             "wrong_destination": R.wrong_destination,
             "delivered_invalid": R.invalid_delivery,
             "returned_after_invalid": R.return_invalid,
