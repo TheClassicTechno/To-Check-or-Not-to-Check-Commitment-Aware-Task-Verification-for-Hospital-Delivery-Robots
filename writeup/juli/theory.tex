@@ -1,4 +1,12 @@
 % Theory section (Juli). Standalone: included from paper/main.tex with \input.
+% Define the theorem environments only if the including document has not
+% (the AAAI template loads no theorem package; amsthm is not required).
+\makeatletter
+\@ifundefined{lemma}{\newtheorem{lemma}{Lemma}}{}
+\@ifundefined{theorem}{\newtheorem{theorem}{Theorem}}{}
+\@ifundefined{corollary}{\newtheorem{corollary}{Corollary}}{}
+\@ifundefined{proof}{\newenvironment{proof}{\par\noindent\textit{Proof.}\ }{\hfill\rule{0.5em}{0.5em}\par}}{}
+\makeatother
 \section{A Compact Sufficient Statistic}
 \label{sec:theory}
 
