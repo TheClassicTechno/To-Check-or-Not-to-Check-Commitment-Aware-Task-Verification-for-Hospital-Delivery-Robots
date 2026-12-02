@@ -21,6 +21,7 @@ python run_pomdp_baselines.py             # 9 cells x 500 seeds x 2 policies
 python -m scaling.run --smoke
 python -m scaling.run                     # 30 graphs x 200 seeds x 7 policies (~40 min)
 python -m scaling.retime                  # re-times planner setup without tracemalloc
+python -m scaling.run --summary-only      # rebuilds summary.csv (adds setup_timeouts)
 python -m scaling.plot                    # results/scaling/scaling.png (needs matplotlib)
 ```
 
@@ -106,8 +107,10 @@ query has τp > τ.
    Q_W". This is the prompt's "value of the reply exceeds query_cost", with the query
    cost, the step it takes, and the delay distribution all inside Q_W. It is defined in
    the docstring and in theory.tex.
-3. **Timeout log location.** Setup timeouts are logged in `results/scaling/graphs.csv`,
-   in the status column, not in summary.csv. None occurred.
+3. **Timeout log.** Setup timeouts are logged in both places: per graph in
+   `graphs.csv` (status column) and per size and policy in `summary.csv`
+   (`setup_timeouts`). A policy that timed out on every graph of a size still gets a
+   summary row, with 0 episodes. None occurred.
 4. **Extra columns.** `graphs.csv` also records `*_total_ms`, the setup plus all
    decisions. VOI builds its table lazily inside `act()`, so its setup time alone would
    understate its cost.
