@@ -1,0 +1,90 @@
+"""Tests for sarsop_baseline.py (the solver binary itself is not needed).
+Run: python -m pytest -q tests/test_sarsop.py"""
+
+import numpy as np
+import pytest
+
+from belief_planner import BeliefPlanner
+from request_model import ACT, DELAY_PROBS, RED
+from sarsop_baseline import END, NONE, FlatModel, parse_bounds
+from simulator import ED, MOVE, QUERY, WAIT, Action, HospitalGraph, Position, RewardConfig
+
+H = 20
+GRAPH = HospitalGraph()
+PROFILES = {"immediate": {0: 1.0}, "default": DELAY_PROBS, "fixed_3": {3: 1.0}}
+
+
+def planner_action(p, t, pos, s, tau, tp):
+    best, best_q = None, -np.inf
+    for a in p.legal_actions(pos, tp):
+        q = p.q_value(t, pos, s, tau, tp, a)
+        if q > best_q + 1e-9:
+            best, best_q = a, q
+    return best
+
+
+@pytest.mark.parametrize("profile", PROFILES)
+def test_flat_model_reproduces_planner_value_exactly(profile):
+    """Run the exact planner's policy inside the flat model, propagating the
+    whole distribution (no sampling). Its expected return must equal the
+    planner's own value V0, so the two models are the same POMDP."""
+    delays = PROFILES[profile]
+    rewards = RewardConfig(reversal_cost=10, lateness_cost=1.0)
+    planner = BeliefPlanner(delays, rewards, H)
+    v0 = planner.setup(GRAPH)
+    fm = FlatModel(GRAPH, delays, rewards, H)
+    # key: (flat state, last report status, its sample time, pending sample time)
+    dist, value = {(fm.start, ACT, 0, None): 1.0}, 0.0
+    while dist:
+        nxt = {}
+        for (state, s, tau, tp), w in dist.items():
+            t, pos = state[0], state[1]
+            a = planner_action(planner, t, pos, s, tau, tp)
+            tp1 = t + 1 if a.kind == QUERY else tp
+            for p, s1, r in fm.outcomes(state, a):
+                value += w * p * r
+                if s1 == END:
+                    continue
+                obs = fm.observation(s1)
+                key = (s1, s, tau, tp1) if obs == NONE else (s1, ("ACT", "RED", "INV").index(obs),
+                                                             tp1, None)
+                nxt[key] = nxt.get(key, 0.0) + w * p
+        dist = nxt
+    assert value == pytest.approx(v0, abs=1e-9)
+
+
+def test_transition_rows_sum_to_one_and_states_are_reachable():
+    fm = FlatModel(GRAPH, DELAY_PROBS, RewardConfig(), H)
+    for s in fm.states:
+        for a in fm.actions:
+            assert sum(p for p, _, _ in fm.outcomes(s, a)) == pytest.approx(1.0)
+            for _, s1, _ in fm.outcomes(s, a):
+                assert s1 in fm.index
+
+
+def test_belief_matches_planner_marginal():
+    fm = FlatModel(GRAPH, DELAY_PROBS, RewardConfig(), H)
+    pos = Position("J2")
+    for tp in (None, 5):  # without and with a reply in flight (sampled at 5, now t=6)
+        b = fm.belief(6, pos, RED, 3, tp, arrived_now=False)
+        assert b.sum() == pytest.approx(1.0)
+        z = np.zeros(3)
+        for i, w in enumerate(b):
+            if w:
+                z[fm.states[i][2]] += w
+        assert np.allclose(z, fm.m.belief(RED, 3, 6))
+
+
+def test_illegal_action_costs_more_than_wait():
+    fm = FlatModel(GRAPH, DELAY_PROBS, RewardConfig(), H)
+    wait = sum(p * r for p, _, r in fm.outcomes(fm.start, Action(WAIT)))
+    bad = sum(p * r for p, _, r in fm.outcomes(fm.start, Action(MOVE, ED)))  # not a neighbour
+    assert bad == pytest.approx(wait - 1000.0)
+
+
+def test_parse_bounds_reads_last_row():
+    log = """ Time   |#Trial |#Backup |LBound    |UBound    |Precision  |#Alphas |#Beliefs
+ 0.5     10      100      12.5       30.25      17.75       4        9
+ 2.25    33      936      19.3711    19.3721    0.000976551 5        21
+"""
+    assert parse_bounds(log) == (2.25, 19.3711, 19.3721)
