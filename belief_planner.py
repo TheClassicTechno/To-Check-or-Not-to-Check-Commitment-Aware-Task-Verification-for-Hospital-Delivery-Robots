@@ -31,7 +31,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from request_model import T_Z
+from request_model import INV, T_Z
 from simulator import (MOVE, QUERY, SUPPLY, TERMINAL_NODES, WAIT, Action, DeliveryEnv,
                        Position, RewardConfig)
 
@@ -50,11 +50,6 @@ class BeliefPlanner:
         # Terminal payoff per node and true status (same rule as the simulator).
         self.payoff = {n: np.array([self._terminal(n, z) for z in range(3)])
                        for n in TERMINAL_NODES}
-        # 1 where arriving at node with status z is a correct delivery.
-        self.correct = {
-            n: np.array([DeliveryEnv._arrival_outcome(n, z).startswith("delivered_correct")
-                         for z in range(3)], dtype=float)
-            for n in TERMINAL_NODES}
         self._value = lru_cache(maxsize=None)(self._value_uncached)
 
     # ---- model pieces -----------------------------------------------------
@@ -68,11 +63,6 @@ class BeliefPlanner:
             "returned_after_invalid": self.R.return_invalid,
             "abandoned_valid": self.R.abandon_valid,
         }[outcome]
-
-    def terminal_payoff(self, node, t):
-        """Reward per true status for arriving at `node` at time t; a correct
-        delivery loses lateness_cost per elapsed step, as in the simulator."""
-        return self.payoff[node] - self.R.lateness_cost * t * self.correct[node]
 
     def belief(self, s, tau, t):
         """b_t = one_hot(s) T^(t - tau)."""
@@ -111,17 +101,21 @@ class BeliefPlanner:
     def q_value(self, t, pos, s, tau, tp, action):
         """Expected total future reward of `action` at decision time t."""
         t1 = t + 1
+        # Lateness: charged when z_{t+1} is still valid, so its expectation is
+        # lateness_cost * P(z_{t+1} != INV) under the current belief.
+        r = -self.R.lateness_cost * (1.0 - self.belief(s, tau, t1)[INV]) if self.R.lateness_cost \
+            else 0.0
         if action.kind == MOVE:
             new_pos, rev = self.advance(pos, action.target)
-            r = -self.R.move_cost - (self.R.reversal_cost if rev else 0.0)
+            r -= self.R.move_cost + (self.R.reversal_cost if rev else 0.0)
             if new_pos.at_node and new_pos.u in TERMINAL_NODES:
                 # Scored with the belief about z_{t+1}; an unseen pending reply
                 # is averaged out, so it does not change the expectation.
-                return r + float(self.belief(s, tau, t1) @ self.terminal_payoff(new_pos.u, t1))
+                return r + float(self.belief(s, tau, t1) @ self.payoff[new_pos.u])
         elif action.kind == WAIT:
-            new_pos, r = pos, -self.R.wait_cost
+            new_pos, r = pos, r - self.R.wait_cost
         else:  # QUERY
-            new_pos, r, tp = pos, -self.R.query_cost, t1
+            new_pos, r, tp = pos, r - self.R.query_cost, t1
         if t1 >= self.H:
             return r + self.R.timeout
         if tp is None:

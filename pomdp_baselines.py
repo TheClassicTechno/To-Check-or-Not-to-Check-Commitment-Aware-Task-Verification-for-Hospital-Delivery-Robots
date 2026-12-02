@@ -25,7 +25,7 @@ from functools import lru_cache
 import numpy as np
 
 from belief_planner import BeliefPlanner
-from request_model import T_Z
+from request_model import INV, T_Z
 from simulator import MOVE, QUERY, SUPPLY, TERMINAL_NODES, WAIT, Action, Position
 
 
@@ -52,14 +52,16 @@ class QMDPPolicy:
         """Value of `action` at decision t if z_t = z is known (and every later
         status will be known too)."""
         m, t1 = self.model, t + 1
+        # Expected lateness cost: charged when z_{t+1} is still valid.
+        r = -self.R.lateness_cost * (1.0 - self.T[z][INV]) if self.R.lateness_cost else 0.0
         if action.kind == MOVE:
             new_pos, rev = m.advance(pos, action.target)
-            r = -self.R.move_cost - (self.R.reversal_cost if rev else 0.0)
+            r -= self.R.move_cost + (self.R.reversal_cost if rev else 0.0)
             if new_pos.at_node and new_pos.u in TERMINAL_NODES:
-                return r + float(self.T[z] @ m.terminal_payoff(new_pos.u, t1))
+                return r + float(self.T[z] @ m.payoff[new_pos.u])
         else:  # WAIT or QUERY: stay put; a query buys nothing when z is known
             new_pos = pos
-            r = -(self.R.wait_cost if action.kind == WAIT else self.R.query_cost)
+            r -= self.R.wait_cost if action.kind == WAIT else self.R.query_cost
         if t1 >= self.H:
             return r + self.R.timeout
         return r + sum(self.T[z, j] * self._v(t1, new_pos, j) for j in range(3) if self.T[z, j] > 0)
