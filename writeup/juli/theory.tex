@@ -125,3 +125,50 @@ $Q_W(x,\textsc{Query}) > \max_{a\neq\textsc{Query}} Q_W(x,a)$, i.e.\ iff one que
 followed by acting optimally without further queries, beats never querying. This
 accounts for the query cost, the step it takes, and the delay distribution. Because
 it ignores the option to query later, it over-queries when replies are immediate.
+
+\paragraph{When is querying optimal?}
+Because the planner is exact, its Q-values show the structure of the optimal query
+rule directly (\texttt{writeup/juli/query\_structure.py}). We fix a position on the
+\textsc{Supply}$\to$ED route, a time $t$ at which the robot can be there, a last report
+of \textsc{Act}, and no pending query. We then ask at which report ages $a=t-\tau$
+a \textsc{Query} is strictly optimal. Over all 9 grid cells this gives 1{,}071
+(position, time) pairs. Querying is optimal at some age in 627 of them. In 600 of
+those 627 (96\%) the optimal rule is a threshold: query iff $a\ge a^*(\ell,t)$.
+The other 27 are bands that stop before the oldest ages, or have gaps, and 24 of
+them occur under the fixed 3-step delay. So the optimal rule is close to an
+information-age threshold, but the threshold depends strongly on location
+(Table~\ref{tab:threshold}). It is low at decision points: J2, where the route to
+ALT branches off, and J3, just before the commitment edge. It is high or infinite
+elsewhere. Under immediate replies, querying at \textsc{Supply} is never optimal,
+since the reply can wait until J2 (this is a unit test). Under a fixed 3-step delay,
+the low thresholds move upstream to \textsc{Supply} and J1, so that the reply arrives
+in time for the branch.
+
+\begin{table}[t]
+\centering
+\caption{Median minimum report age $a^*$ at which \textsc{Query} is optimal, over
+the times $t$ at which it is optimal at some age (reversal cost 10). ``--'': never
+optimal. Commit edge: the two interior points of J3--J4.}
+\label{tab:threshold}
+\begin{tabular}{lcccccc}
+\hline
+Delay & \textsc{Supply} & J1 & J2 & J3 & Commit edge & J4 \\
+\hline
+Immediate & --  & 8 & 1 & 1 & 6, 7.5 & 1 \\
+Default   & 5.5 & 4 & 1 & 2 & 5, 2   & 3 \\
+Fixed 3   & 1   & 2 & 2 & 1 & 3, 4   & 6 \\
+\hline
+\end{tabular}
+\end{table}
+
+Simulation on seeds 1000--1499 agrees. With immediate or default delays the planner
+never queries at \textsc{Supply}. 83--96\% of its queries are at J2 or one step
+toward ALT, a hedge point from which either destination is still reachable. Because
+our rewards have no lateness cost, waiting at the hedge point is cheap, and the
+planner sometimes polls there for several steps. A lateness cost would change this.
+Under the fixed 3-step delay the planner queries at J1 and at the hedge point
+(44\% and 56\% of queries at reversal costs 10 and 20). At reversal cost 0 it
+queries exactly once, at J3.
+A single global age threshold, such as the \texttt{info\_age\_3} baseline, cannot
+express this location dependence, which is what a commitment-aware rule tries to
+capture.
