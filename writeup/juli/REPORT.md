@@ -15,7 +15,7 @@ shared code are in `ISSUES.md`.
 ## Commands run
 
 ```
-python -m pytest -q                       # 115 passed, 60 subtests passed (22 s)
+python -m pytest -q                       # 116 passed, 60 subtests passed (37 s)
 python run_pomdp_baselines.py --smoke
 python run_pomdp_baselines.py             # 9 cells x 500 seeds x 2 policies
 python -m scaling.run --smoke
@@ -89,7 +89,8 @@ query has τp > τ.
 - **Myopic VOI's no-query value W matches simulation.** W(0) = 2.006. A W-greedy
   policy with query cost 1e6 scores 1.02 ± 5.54 over 500 seeds (z = −0.35), in all 9
   cells, with 0 queries. The cells are identical because, with no queries, the delays
-  never matter and the policy never reverses.
+  never matter and the policy never reverses. The default/cost-10 cell is a unit test
+  (`test_no_query_value_matches_simulation`).
 - **Setup timing is sound.** The state count is unchanged when setup is re-run without
   tracing, on all 30 graphs.
 
