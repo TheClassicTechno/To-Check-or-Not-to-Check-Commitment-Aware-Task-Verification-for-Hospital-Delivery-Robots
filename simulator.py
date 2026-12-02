@@ -173,6 +173,9 @@ class RewardConfig:
     wait_cost: float = 1.0
     query_cost: float = 2.0
     reversal_cost: float = 10.0
+    # Urgency: a correct delivery arriving at time t earns
+    # correct_delivery - lateness_cost * t. 0 (the default) disables it.
+    lateness_cost: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -377,9 +380,10 @@ class DeliveryEnv:
 
     def _terminal_reward(self, outcome):
         R = self.R
+        on_time = R.correct_delivery - R.lateness_cost * self.t  # self.t = arrival time
         return {
-            "delivered_correct_ED": R.correct_delivery,
-            "delivered_correct_ALT": R.correct_delivery,
+            "delivered_correct_ED": on_time,
+            "delivered_correct_ALT": on_time,
             "wrong_destination": R.wrong_destination,
             "delivered_invalid": R.invalid_delivery,
             "returned_after_invalid": R.return_invalid,
