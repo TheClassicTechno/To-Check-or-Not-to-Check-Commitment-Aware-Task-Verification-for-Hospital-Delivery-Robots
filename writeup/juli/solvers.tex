@@ -1,0 +1,36 @@
+% General-purpose POMDP solvers vs the exact planner (Juli). Standalone: \input from paper/main.tex.
+% Numbers: results/sarsop/{bounds,summary,episodes}.csv (run_sarsop.py) and
+% results/pomcp/{tuning*,summary,episodes}.csv (run_pomcp.py).
+\section{Comparison with General-Purpose POMDP Solvers}
+\label{sec:solvers}
+
+How much does the compact statistic of Section~\ref{sec:theory} buy over solvers
+that do not use it? We compare the exact planner with SARSOP, an offline
+point-based solver~\citep{kurniawati2008sarsop}, and POMCP, an online Monte Carlo
+tree search~\citep{silver2010monte}. Both are given the same model, and every
+policy is scored in the same simulator on the evaluation seeds.
+
+\paragraph{SARSOP.}
+We export each grid cell as a flat POMDP. The state is (time, position, status,
+pending reply), which gives 1{,}274 reachable states for immediate replies and
+4{,}955 and 4{,}904 for the default and fixed 3-step delays. There are 9 actions
+(illegal ones cost 1{,}000) and 4 observations. A test propagates the exact
+planner's policy through this model with no sampling, and recovers the planner's
+value to $10^{-9}$, with and without discounting. So the two are the same POMDP.
+SARSOP requires a discount below 1, so we use $\gamma=0.9999$, which changes any
+return by under 0.2\%. We run the reference solver (\texttt{pomdpsol}) with 10\,s
+and 60\,s limits.
+
+All 18 runs bracket the exact discounted optimum, and in 11 of them the lower bound
+already equals it to four decimals. For immediate replies, SARSOP closes the gap in
+0.1--0.2\,s. With delayed replies, the state space is four times larger. After
+60\,s, the gap is between 0 and 1.63 (for example, $[30.50, 30.63]$ around 30.51 at
+the default delay and reversal cost 10), and it reaches 0 in only one of the six
+cells. Scored undiscounted in the simulator, the 60\,s policies earn exactly the
+planner's reward on every episode in 8 of 9 cells. In the ninth (default delay,
+reversal cost 10), 98\% of episodes are identical and the mean differs by
+$-0.49\pm0.67$. The exact planner builds its table in 170--320\,ms for the
+delayed-reply cells, where SARSOP used its full minute. So on this problem a modern
+point-based solver also finds a near-optimal policy. The compact statistic makes
+exact planning two orders of magnitude cheaper, and it certifies optimality
+instead of leaving a bound gap.
