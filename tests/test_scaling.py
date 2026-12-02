@@ -45,3 +45,21 @@ def test_simulator_and_planner_agree_with_custom_graph():
     assert g.time_to(Position(SUPPLY), ED) == shortest(edges, SUPPLY)[ED]
     r = run_episode(InfoAgeQuery(3), make_scenario(0, 20), g, RewardConfig(reversal_cost=10))
     assert r.outcome is not None
+
+
+def test_policy_names_match_runner():
+    from scaling.run import POLICY_NAMES, make_policies
+    assert tuple(p.name for p in make_policies(RewardConfig())) == POLICY_NAMES
+
+
+def test_summary_logs_setup_timeouts():
+    from scaling.run import POLICY_NAMES, summarize
+    graphs = [{"graph_size": "50", "status": "ok"},
+              {"graph_size": "50", "status": "setup_timeout:belief_planner"}]
+    rows = [{"graph_size": "50", "graph_id": "0", "policy": name, "total_reward": "1",
+             "success": "1", "incorrect_delivery": "0", "query_count": "0", "reversals": "0",
+             "decision_ms": "0"} for name in POLICY_NAMES if name != "belief_planner"]
+    out = {r["policy"]: r for r in summarize(rows, graphs)}
+    assert set(out) == set(POLICY_NAMES)
+    assert out["belief_planner"]["episodes"] == 0 and out["belief_planner"]["setup_timeouts"] == 1
+    assert out["qmdp"]["setup_timeouts"] == 0 and out["qmdp"]["episodes"] == 1

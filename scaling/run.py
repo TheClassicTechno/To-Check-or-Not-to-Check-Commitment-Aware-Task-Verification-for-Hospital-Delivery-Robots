@@ -3,6 +3,7 @@
 Usage:
     python -m scaling.run --smoke   # 20-node graphs 0-1, seeds 0-19
     python -m scaling.run           # 20/50/100 nodes x 10 graphs x seeds 1000-1199
+    python -m scaling.run --summary-only   # rebuild summary.csv from saved CSVs
 
 Setting: default delay, reversal cost 10, horizon 20, T_Z. Every policy sees
 the same scenario for a given seed, on every graph. Outputs (results/scaling/,
@@ -11,8 +12,9 @@ survives:
     episodes.csv   shared episode header + graph_size, graph_id
     graphs.csv     per graph: size, positions, state bound, planner states,
                    setup time, peak memory, status (ok / setup_timeout)
-    summary.csv    per (graph_size, policy): reward with 95% CI, delivery
-                   rates, queries, decision time
+    summary.csv    per (graph_size, policy): setup timeouts, reward with 95%
+                   CI, delivery rates, queries, decision time. A policy that
+                   timed out on every graph still gets a row (episodes = 0).
 Note: never_query / periodic / info_age / commitment re-run the simulator's
 Bellman-Ford shortest-route code at every step (simulator.py is read-only),
 so their decision_ms grows with graph size for reasons unrelated to planning.
@@ -40,6 +42,8 @@ OUT = Path(__file__).resolve().parent.parent / "results" / "scaling"
 HORIZON, REVERSAL_COST, DELAY_PROFILE = 20, 10, "default"
 SIZES, GRAPHS_PER_SIZE, SEEDS = (20, 50, 100), 10, range(1000, 1200)
 SETUP_LIMIT_S = 600
+POLICY_NAMES = ("belief_planner", "qmdp", "voi_myopic", "never_query", "periodic_3",
+                "info_age_3", "commitment_full")  # make_policies() order; checked in tests
 
 
 class SetupTimeout(Exception):
@@ -119,26 +123,38 @@ def run_graph(size, gid, seeds, scenarios):
     return rows, info
 
 
-def summarize(rows):
+def summarize(rows, graphs):
+    """One row per (graph_size, policy), including policies whose setup timed
+    out on every graph of that size; setup_timeouts counts those graphs."""
     out = []
-    for size in sorted({r["graph_size"] for r in rows}):
-        for name in dict.fromkeys(r["policy"] for r in rows):
-            sel = [r for r in rows if r["graph_size"] == size and r["policy"] == name]
+    for size in sorted({int(g["graph_size"]) for g in graphs}):
+        for name in POLICY_NAMES:
+            timeouts = sum(f"setup_timeout:{name}" in g["status"].split(";")
+                           for g in graphs if int(g["graph_size"]) == size)
+            sel = [r for r in rows if int(r["graph_size"]) == size and r["policy"] == name]
             if not sel:
+                out.append({"graph_size": size, "policy": name, "episodes": 0, "graphs": 0,
+                            "setup_timeouts": timeouts})
                 continue
-            reward = np.array([r["total_reward"] for r in sel])
+            reward = np.array([float(r["total_reward"]) for r in sel])
             se = reward.std(ddof=1) / np.sqrt(len(reward)) if len(reward) > 1 else 0.0
             out.append({
                 "graph_size": size, "policy": name, "episodes": len(sel),
-                "graphs": len({r["graph_id"] for r in sel}), "mean_reward": reward.mean(),
+                "graphs": len({r["graph_id"] for r in sel}), "setup_timeouts": timeouts,
+                "mean_reward": reward.mean(),
                 "reward_ci_low": reward.mean() - 1.96 * se, "reward_ci_high": reward.mean() + 1.96 * se,
-                "correct_delivery_rate": np.mean([r["success"] for r in sel]),
-                "incorrect_delivery_rate": np.mean([r["incorrect_delivery"] for r in sel]),
-                "queries": np.mean([r["query_count"] for r in sel]),
-                "reversals": np.mean([r["reversals"] for r in sel]),
-                "decision_ms_per_episode": np.mean([r["decision_ms"] for r in sel]),
+                "correct_delivery_rate": np.mean([float(r["success"]) for r in sel]),
+                "incorrect_delivery_rate": np.mean([float(r["incorrect_delivery"]) for r in sel]),
+                "queries": np.mean([float(r["query_count"]) for r in sel]),
+                "reversals": np.mean([float(r["reversals"]) for r in sel]),
+                "decision_ms_per_episode": np.mean([float(r["decision_ms"]) for r in sel]),
             })
     return out
+
+
+SUMMARY_FIELDS = ["graph_size", "policy", "episodes", "graphs", "setup_timeouts", "mean_reward",
+                  "reward_ci_low", "reward_ci_high", "correct_delivery_rate",
+                  "incorrect_delivery_rate", "queries", "reversals", "decision_ms_per_episode"]
 
 
 def write_csv(path, rows, fields):
@@ -151,9 +167,17 @@ def write_csv(path, rows, fields):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--summary-only", action="store_true",
+                        help="rebuild summary.csv from the saved episodes and graphs CSVs")
     args = parser.parse_args()
     sizes, n_graphs, seeds, prefix = ((20,), 2, range(20), "smoke_") if args.smoke else \
         (SIZES, GRAPHS_PER_SIZE, SEEDS, "")
+    if args.summary_only:
+        rows = list(csv.DictReader(open(OUT / f"{prefix}episodes.csv")))
+        graphs = list(csv.DictReader(open(OUT / f"{prefix}graphs.csv")))
+        write_csv(OUT / f"{prefix}summary.csv", summarize(rows, graphs), SUMMARY_FIELDS)
+        print(f"rebuilt {prefix}summary.csv from {len(rows)} rows, {len(graphs)} graphs")
+        return
     OUT.mkdir(parents=True, exist_ok=True)
     scenarios = {s: make_scenario(s, HORIZON, T_Z, DELAY_PROBS) for s in seeds}
     rows, graphs = [], []
@@ -170,8 +194,7 @@ def main():
             graphs.append(info)
             write_csv(OUT / f"{prefix}episodes.csv", rows, list(EPISODE_FIELDS) + ["graph_size", "graph_id"])
             write_csv(OUT / f"{prefix}graphs.csv", graphs, graph_fields)
-            summary = summarize(rows)
-            write_csv(OUT / f"{prefix}summary.csv", summary, list(summary[0]))
+            write_csv(OUT / f"{prefix}summary.csv", summarize(rows, graphs), SUMMARY_FIELDS)
             print(f"size {size} graph {gid}: P={info['positions']} states={info.get('planner_states')} "
                   f"setup={info.get('belief_planner_setup_ms', float('nan')) / 1000:.1f}s "
                   f"status={info['status']} rows={len(rows)}", flush=True)
