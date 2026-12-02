@@ -15,7 +15,7 @@ shared code are in `ISSUES.md`.
 ## Commands run
 
 ```
-python -m pytest -q                       # 116 passed, 60 subtests passed (37 s)
+python -m pytest -q                       # 119 passed, 60 subtests passed (29 s)
 python run_pomdp_baselines.py --smoke
 python run_pomdp_baselines.py             # 9 cells x 500 seeds x 2 policies
 python -m scaling.run --smoke
@@ -23,6 +23,7 @@ python -m scaling.run                     # 30 graphs x 200 seeds x 7 policies (
 python -m scaling.retime                  # re-times planner setup without tracemalloc
 python -m scaling.run --summary-only      # rebuilds summary.csv (adds setup_timeouts)
 python -m scaling.plot                    # results/scaling/scaling.png (needs matplotlib)
+python writeup/juli/query_structure.py    # when querying is optimal (gap G4), ~1 min
 ```
 
 theory.tex and scaling.tex were compile-checked together through a small wrapper (amsthm
@@ -83,6 +84,17 @@ query has τp > τ.
   bootstrap 95% CIs all exclude 0: [3.4, 6.4], [3.1, 6.0], [2.9, 5.8].
 - The planner's lead over commitment_full is +19.5 to +26.3.
 
+**When querying is optimal (gap G4, extra; `writeup/juli/query_structure.py`).**
+- Setup: route positions × times × report ages, last report "active", nothing
+  pending, all 9 cells. That gives 1,071 (position, time) pairs.
+- Querying is optimal at some age in 627 of them. In 600 of those (96%) the rule is
+  a threshold, a ≥ a*(position, t). 24 of the 27 exceptions are under fixed_3.
+- The threshold depends on location. It is low at J2 and J3 (median 1–2) and high or
+  never elsewhere. Under immediate replies, SUPPLY is never optimal (unit test).
+- In simulation, with immediate or default delays, 83–96% of planner queries are at
+  J2 or at J2->ALT(1), a hedge point. None are at SUPPLY.
+- In theory.tex, with Table `tab:threshold`.
+
 ## Checks beyond the unit tests
 
 - **The exact planner's value matches simulation.** Its V(0) equals the simulated mean
@@ -139,6 +151,16 @@ query has τp > τ.
   - the backup cost in theory.tex was corrected to O(|A|).
 
 ## Cut or not done
+
+- **File location.** `query_structure.py` and its two CSVs live in `writeup/juli/`,
+  because rule 2 limits me to my own paths. Move them at integration if preferred.
+- **Figure path for integration (Jolie).** scaling.tex uses
+  `results/scaling/scaling.png` relative to the repo root. `paper/main.tex` needs
+  `\graphicspath{{../}}` or a `../` prefix.
+- **Online and point-based solvers (G3).** No POMCP, DESPOT or SARSOP. The planner is
+  exact here, so these would only matter as approximate comparisons at larger scale.
+- **Query-structure claims are empirical**, measured on the 7-node graph. There is no
+  proof of a threshold, and it does not always hold (27 exceptions).
 
 - **Lateness penalty.** Not added; see ISSUES.md #1. It changes `simulator.py`, so it
   is a team decision.
