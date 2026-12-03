@@ -187,7 +187,7 @@ class DESPOTPolicy:
         return self._mdp_action(t, pos, mode)
 
     def _default_value(self, node):
-        """(first action, mean return) of the default policy on the node's
+        """(first action, summed return) of the default policy on the node's
         scenarios. All scenarios share the action sequence, as in the
         reference's scenario-based policies. The to_ed policy ignores the
         status and never queries, so its per-scenario returns depend only on
@@ -200,9 +200,9 @@ class DESPOTPolicy:
                                                     np.zeros(self.K, dtype=np.int64),
                                                     np.full(self.K, -1, dtype=np.int64))
             first, ret = self._lb_cache[key]
-            return first, float(ret[node.k].mean())
+            return first, float(ret[node.k].sum())
         first, ret = self._rollout(node.t, node.pos, node.k, node.z, node.pj, node.pt)
-        return first, float(ret.mean())
+        return first, float(ret.sum())
 
     def _rollout(self, t, pos, k, z, pj, pt):
         first, total = None, np.zeros(len(k))
@@ -233,18 +233,19 @@ class DESPOTPolicy:
         return best
 
     def _upper_value(self, node):
-        """Mean hindsight-optimal return over the node's scenarios."""
+        """Summed hindsight-optimal return over the node's scenarios."""
         key = (node.t, node.pos)
         if key not in self._ub_cache:
             self._ub_cache[key] = np.array([
                 self._hindsight(node.t, node.pos, tuple(int(x) for x in row))
                 for row in self.suffix_rows[node.t]])
-        return float(self._ub_cache[key][self.suffix_id[node.k, node.t]].mean())
+        return float(self._ub_cache[key][self.suffix_id[node.k, node.t]].sum())
 
     def _init_bounds(self, node):
+        # weight * mean = sum / K
         node.default_action, v = self._default_value(node)
-        node.default_value = node.lower = node.weight * v
-        node.util = node.weight * self._upper_value(node)
+        node.default_value = node.lower = v / self.K
+        node.util = self._upper_value(node) / self.K
         node.upper = max(node.util - self.lam, node.lower)
 
     # ---- tree search (Appendix B; reference despot.cpp) ----------------------------
