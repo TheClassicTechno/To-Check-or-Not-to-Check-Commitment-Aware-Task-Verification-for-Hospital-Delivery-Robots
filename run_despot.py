@@ -42,6 +42,10 @@ TUNE_LAMBDA = (0.0, 0.01, 0.1, 1.0, 10.0)
 K = 500
 XI = 0.95
 BUDGETS = (100, 1000)
+# The 1,000-trial setting costs ~50 s per episode on 8 workers, so it runs at
+# reversal cost 10 only (the cells of the solver comparison table); 100 trials
+# runs on the whole grid.
+BUDGET_COSTS = {100: REVERSAL_COSTS, 1000: (10,)}
 WORKERS = 8
 GRAPH = HospitalGraph()
 
@@ -111,12 +115,14 @@ def main():
     if args.smoke:
         cells, seeds, budgets, prefix = [("default", 10)], SMOKE_SEEDS, [BUDGETS[0]], "smoke_"
     else:
-        cells = [(p, cost) for p in DELAY_PROFILES for cost in REVERSAL_COSTS]
+        cells = None
         seeds, budgets, prefix = EVALUATION_SEEDS, args.budgets, ""
     rows = []
     for trials in budgets:
         lam, default = chosen_setting(trials)
-        jobs = [(p, cost, s, trials, lam, default) for p, cost in cells for s in seeds]
+        sel = cells or [(p, cost) for p in DELAY_PROFILES
+                        for cost in BUDGET_COSTS.get(trials, REVERSAL_COSTS)]
+        jobs = [(p, cost, s, trials, lam, default) for p, cost in sel for s in seeds]
         rows += run_jobs(jobs)
         print(f"budget {trials} (lambda={lam}, default={default}): {len(rows)} rows", flush=True)
     keys = [(r["delay_profile"], r["reversal_cost"], r["seed"], r["policy"]) for r in rows]
