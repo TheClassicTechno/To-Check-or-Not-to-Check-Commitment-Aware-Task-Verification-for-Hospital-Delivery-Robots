@@ -13,10 +13,15 @@ Flat state: (t, position, z, pending) plus one absorbing END state.
 Time is part of the state, so the finite horizon is exact. Every
 episode reaches END within H steps.
 
-Actions: MOVE to each node, WAIT, QUERY (a fixed set, as the file format
-requires). An action that is illegal in a state (moving to a non-neighbour,
-querying while a reply is pending) behaves like WAIT with an extra cost of
-ILLEGAL_COST, so no optimal policy uses it.
+Actions: a fixed set, as the file format requires. With move_labels="nodes"
+(the default, used on the 7-node map) they are MOVE to each node, WAIT and
+QUERY. On large graphs that is one action per node, so move_labels=
+"neighbors" instead labels moves by position in the legal target list
+("move to my i-th neighbour", i < maximum degree), as ordered by
+BeliefPlanner.legal_actions. Both describe the same POMDP. An action that is
+illegal in a state (moving to a non-neighbour, querying while a reply is
+pending) behaves like WAIT with an extra cost of ILLEGAL_COST, so no optimal
+policy uses it.
 
 Observations: "none" or the status of a reply arriving on this step.
 Rewards are written as expected immediate rewards R(s, a), which is
@@ -42,12 +47,19 @@ STATUS = ("ACT", "RED", "INV")
 
 
 class FlatModel:
-    def __init__(self, graph, delay_probs, rewards=None, horizon=20, T=T_Z):
+    def __init__(self, graph, delay_probs, rewards=None, horizon=20, T=T_Z, move_labels="nodes"):
+        if move_labels not in ("nodes", "neighbors"):
+            raise ValueError("move_labels must be 'nodes' or 'neighbors'")
         self.m = BeliefPlanner(delay_probs, rewards, horizon, T)
         self.m.graph = graph
         self.R, self.H, self.T = self.m.R, horizon, self.m.T
         self.nodes = sorted(graph.adj)
-        self.actions = [Action(MOVE, n) for n in self.nodes] + [Action(WAIT), Action(QUERY)]
+        self.move_labels = move_labels
+        if move_labels == "nodes":
+            moves = [Action(MOVE, n) for n in self.nodes]
+        else:
+            moves = [("move", i) for i in range(max(len(graph.neighbors(n)) for n in self.nodes))]
+        self.actions = moves + [Action(WAIT), Action(QUERY)]
         self.start = (0, Position(SUPPLY), ACT, NONE)
         self._build()
 
@@ -60,8 +72,9 @@ class FlatModel:
         t, pos, z, pend = state
         in_flight = isinstance(pend, tuple) and pend[0] != "got"
         legal = self.m.legal_actions(pos, pend if in_flight else None)
+        action = self.concrete(action, pos)
         r0 = 0.0
-        if action not in legal:
+        if action is None or action not in legal:
             action, r0 = Action(WAIT), -ILLEGAL_COST
         if action.kind == MOVE:
             pos1, rev = self.m.advance(pos, action.target)
@@ -93,6 +106,14 @@ class FlatModel:
                 else:
                     out.append((pz * pb, (t1, pos1, z1, pend1), r))
         return out
+
+    def concrete(self, action, pos):
+        """The simulator action an exported action stands for at pos (None if
+        it names a neighbour that does not exist)."""
+        if isinstance(action, Action):
+            return action
+        targets = [a for a in self.m.legal_actions(pos, None) if a.kind == MOVE]
+        return targets[action[1]] if action[1] < len(targets) else None
 
     def _build(self):
         """Enumerate the states reachable from the start under any actions."""
@@ -207,4 +228,4 @@ class SARSOPPolicy:
         b = self.model.belief(obs.t, obs.position, rep.status, rep.sample_time, tp,
                               arrived_now=rep.receive_time == obs.t)
         best = int(self.actions[np.argmax(self.alphas @ b)])
-        return self.model.actions[best]
+        return self.model.concrete(self.model.actions[best], obs.position)

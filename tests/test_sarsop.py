@@ -98,3 +98,29 @@ def test_discounted_planner_matches_sarsop_reference_values():
     for (profile, cost), v in expected.items():
         p = BeliefPlanner(PROFILES[profile], RewardConfig(reversal_cost=cost), H, discount=0.9999)
         assert p.setup(GRAPH) == pytest.approx(v, abs=1e-4)
+
+
+def test_neighbor_labels_describe_the_same_pomdp():
+    """Labelling moves by neighbour index gives the same reachable states and,
+    for every state, the same outcomes as the matching node-labelled move."""
+    rewards = RewardConfig(reversal_cost=10)
+    by_node = FlatModel(GRAPH, DELAY_PROBS, rewards, H)
+    by_nbr = FlatModel(GRAPH, DELAY_PROBS, rewards, H, move_labels="neighbors")
+    assert set(by_nbr.index) == set(by_node.index)  # numbering follows the BFS order
+    assert len(by_nbr.actions) == 3 + 2  # max degree 3, WAIT, QUERY
+    for state in by_node.states[:-1]:
+        pos = state[1]
+        for a in by_nbr.actions:
+            target = by_nbr.concrete(a, pos)
+            ref = by_node.outcomes(state, target if target is not None else Action(MOVE, "none"))
+            assert by_nbr.outcomes(state, a) == ref
+
+
+def test_neighbor_labels_on_a_scaling_graph():
+    from scaling.graphs import COMMIT_EDGE, generate_graph
+    graph = HospitalGraph(edges=generate_graph(20, 0), commit_edge=COMMIT_EDGE)
+    fm = FlatModel(graph, {0: 1.0}, RewardConfig(reversal_cost=10), H, move_labels="neighbors")
+    assert len(fm.actions) == max(len(graph.neighbors(n)) for n in graph.adj) + 2
+    for s in fm.states[:200]:
+        for a in fm.actions:
+            assert sum(p for p, _, _ in fm.outcomes(s, a)) == pytest.approx(1.0)
