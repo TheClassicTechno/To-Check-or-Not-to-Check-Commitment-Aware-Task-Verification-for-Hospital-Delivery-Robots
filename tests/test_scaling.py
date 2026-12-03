@@ -63,3 +63,14 @@ def test_summary_logs_setup_timeouts():
     assert set(out) == set(POLICY_NAMES)
     assert out["belief_planner"]["episodes"] == 0 and out["belief_planner"]["setup_timeouts"] == 1
     assert out["qmdp"]["setup_timeouts"] == 0 and out["qmdp"]["episodes"] == 1
+
+
+def test_solver_episodes_are_deterministic_and_share_scenarios():
+    from request_model import DELAY_PROBS, T_Z
+    from scaling import solvers
+    from simulator import make_scenario
+    assert solvers.get_scenario(3).__dict__ == make_scenario(3, 20, T_Z, DELAY_PROBS).__dict__
+    for job in [("pomcp", 20, 0, 3, 50, 100.0, "to_ed"), ("despot", 20, 0, 3, 10, 0.0, "to_ed")]:
+        a, b = solvers.run_online(job), solvers.run_online(job)
+        assert a["total_reward"] == b["total_reward"] and a["outcome"] == b["outcome"]
+        assert (a["graph_size"], a["graph_id"], a["seed"]) == (20, 0, 3)
