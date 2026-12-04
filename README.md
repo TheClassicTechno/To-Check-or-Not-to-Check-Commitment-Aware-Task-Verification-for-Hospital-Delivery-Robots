@@ -62,8 +62,6 @@ python combine_experiment_results.py --ablation-csv results/ablation/episodes.cs
 
 ## Files
 
-Files marked *pending* come from teammates' branches and arrive at integration (Dec 12). The paper and `reproduce_all.sh` already refer to them.
-
 | Path | Contents |
 | ---- | -------- |
 | `request_model.py` | `T_Z`, belief prediction, timestamped delayed reports, one-query channel |
@@ -84,12 +82,16 @@ Files marked *pending* come from teammates' branches and arrive at integration (
 | `results/`, `figures/` | Committed outputs |
 | `paper/` | `main.tex`, `related_work.tex`, `experiments_setup.tex`, `references.bib`, AAAI-27 style files |
 | `writeup/jolie/` | `REPORT.md` (what was run and verified), `ISSUES.md`, `admin_checklist.md` |
-| `run_pomdp_baselines.py`, `results/pomdp_baselines/` | *pending*: QMDP and myopic value-of-information baselines (`qmdp`, `voi_myopic`) |
-| `scaling/` (run with `python -m scaling.run`) | *pending*: planner scaling experiments; exact command confirmed at integration |
-| `writeup/juli/theory.tex`, `writeup/juli/scaling.tex` | *pending*: theory section and scaling results for the paper |
-| `run_ablation_v2.py`, `results/ablation_v2/` | *pending*: revised commitment rule (`commitment_v2_full`, `commitment_v2_no_term`) |
-| `run_sensitivity.py` | *pending*: sensitivity sweeps |
-| `writeup/summer/heuristic.tex`, `writeup/summer/sensitivity.tex` | *pending*: heuristic section and sensitivity results for the paper |
+| `run_pomdp_baselines.py`, `results/pomdp_baselines/` | QMDP and myopic value-of-information baselines (`qmdp`, `voi_myopic`) |
+| `scaling/` (run with `python -m scaling.run`) | Planner and solver scaling on 20/50/100-node graphs → `results/scaling/` |
+| `writeup/juli/theory.tex`, `writeup/juli/scaling.tex` | Theory section and scaling results for the paper |
+| `run_ablation_v2.py`, `results/ablation_v2/` | Revised commitment rule (`commitment_v2_full`, `commitment_v2_no_term`), with and without the info-age fallback |
+| `run_sensitivity.py`, `results/sensitivity/` | One-factor sensitivity sweeps |
+| `writeup/summer/heuristic.tex`, `writeup/summer/sensitivity.tex` | Heuristic section and sensitivity results for the paper |
+| `run_pomcp.py`, `run_despot.py`, `run_sarsop.py` | General POMDP solvers → `results/pomcp/`, `results/despot/`, `results/sarsop/` (SARSOP needs the `pomdpsol` binary) |
+| `run_lateness.py`, `results/lateness/` | Lateness-cost study: 9 cells x lateness 0/1/2/4 x 7 policies |
+| `writeup/juli/lateness.tex`, `writeup/juli/solvers.tex` | Lateness and solver-comparison sections |
+| `workshop_followup/` | Workshop follow-up: one-query budget and urgency audit (own README) |
 
 ## Hospital graph (synthetic, not a real layout)
 
