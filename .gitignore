@@ -2,4 +2,4 @@ __pycache__/
 .pytest_cache/
 results/baseline_sweep/smoke/
 results/despot/*partial_*.jsonl
-results/scaling/solvers/*partial_*.jsonl
+results/scaling/solvers/*_partial.jsonl

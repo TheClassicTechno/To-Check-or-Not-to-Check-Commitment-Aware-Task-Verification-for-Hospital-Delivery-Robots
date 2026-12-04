@@ -39,12 +39,12 @@ import subprocess
 import tempfile
 import time
 from functools import lru_cache
-from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
 
 from belief_planner import BeliefPlanner
+from checkpoint import run_resumable
 from despot import DESPOTPolicy
 from pomcp import POMCPPolicy
 from request_model import DELAY_PROBS, T_Z
@@ -210,8 +210,10 @@ def main():
         a, b = online_setting(args.solver, args.budget)
         jobs = [(args.solver, size, gid, seed, args.budget, a, b)
                 for size, gid in cells for seed in seeds]
-        with Pool(WORKERS) as pool:
-            rows = pool.map(run_online, jobs, chunksize=2)
+        # Saved row by row; rerunning the same command resumes (checkpoint.py).
+        rows = run_resumable(run_online, jobs, job_key=lambda j: (j[1], j[2], j[3]),
+                             row_key=lambda r: (r["graph_size"], r["graph_id"], r["seed"]),
+                             path=OUT / f"{tag}_partial.jsonl", workers=WORKERS)
     keys = [(r["graph_size"], r["graph_id"], r["seed"], r["policy"]) for r in rows]
     if len(keys) != len(set(keys)):
         raise RuntimeError("duplicate episode keys")
