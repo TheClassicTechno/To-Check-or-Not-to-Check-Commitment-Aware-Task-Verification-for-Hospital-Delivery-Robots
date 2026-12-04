@@ -28,18 +28,68 @@ python combine_experiment_results.py --ablation-csv results/ablation/episodes.cs
     --planner-csv results/planner/episodes.csv   # results/baseline_sweep/comparison_tables.md
 ```
 
-Requirements: Python 3.10+, NumPy, pytest, and Matplotlib (for figures). Everything runs on a CPU.
+## Reproducing results
+
+1. Set up Python 3.10+ with the pinned packages in `requirements.txt` (numpy 2.5.5, matplotlib 3.11.2, pytest 9.2.0). Everything runs on a CPU.
+
+   ```bash
+   python3 -m venv ~/.venvs/cs238 && source ~/.venvs/cs238/bin/activate
+   pip install -r requirements.txt
+   ```
+
+2. Run everything: tests, smoke runs (seeds 0–19), then full runs (seeds 1000–1499) and the paired comparison. The script stops at the first error. It takes about 2 minutes on the machine in `ENVIRONMENT.md`.
+
+   ```bash
+   bash reproduce_all.sh          # tests + smoke + full
+   bash reproduce_all.sh smoke    # tests + smoke only
+   ```
+
+   Full runs rewrite the committed CSVs in `results/`. Rewards and outcomes are deterministic by seed, so `git diff results/` should only show `decision_ms` and files derived from it. `run_timing.py` runs first and checks every non-timing column against the committed CSVs.
+
+3. Compare timings only within one machine. `results/timing/` has all six policies timed on the machine described in `ENVIRONMENT.md`. The `decision_ms` columns in `results/ablation/`, `results/baseline_sweep/` and `results/planner/` came from different machines.
+
+4. Build the paper (AAAI-27 anonymous template, ICAPS short paper: 4 pages plus references):
+
+   ```bash
+   cd paper && latexmk -pdf main.tex
+   ```
+
+5. Make an anonymized copy for supplementary material. It goes to a folder outside the repo and fails if any name, username, email or course reference remains. Nothing is uploaded.
+
+   ```bash
+   python tools/anonymize_export.py /tmp/anon-export
+   ```
 
 ## Files
 
-| File | Contents |
+Files marked *pending* come from teammates' branches and arrive at integration (Dec 12). The paper and `reproduce_all.sh` already refer to them.
+
+| Path | Contents |
 | ---- | -------- |
 | `request_model.py` | `T_Z`, belief prediction, timestamped delayed reports, one-query channel |
 | `simulator.py` | Graph, reversal rule, actions, rewards, `DeliveryEnv`, `run_episode` |
 | `policies.py` | `NeverQuery`, `PeriodicQuery`, `InfoAgeQuery`, and `Scripted` (for tests) |
-| `tests/` | pytest suites for the model, the simulator, and the pilot |
-| `demo.py`, `pilot.py`, `plot_graph.py` | Reproducible scripts |
-| `results/`, `figures/` | Pilot output and graph figure |
+| `commitment_policy.py` | Commitment-aware query rule (proposal Eq. 2) with optional info-age fallback |
+| `belief_planner.py` | Exact finite-horizon belief-state planner |
+| `run_ablation.py` | Commitment-term ablation → `results/ablation/` (9,000 rows) |
+| `run_baseline_sweep.py` | Three baselines → `results/baseline_sweep/episodes.csv` (13,500 rows) |
+| `run_planner_benchmark.py` | Planner → `results/planner/` (4,500 rows) |
+| `run_timing.py` | All six policies timed on one machine → `results/timing/` (27,000 rows) |
+| `combine_experiment_results.py` | Paired comparison against `commitment_full` → `results/baseline_sweep/` tables and figure; `--extra-csv` (repeatable) adds more policies |
+| `reproduce_all.sh` | Tests, smoke runs, full runs, comparison |
+| `requirements.txt`, `ENVIRONMENT.md`, `LICENSE` | Pinned packages, timing machine, MIT license (placeholder; the team must confirm it) |
+| `tools/anonymize_export.py` | Anonymized export for double-blind supplementary material |
+| `demo.py`, `pilot.py`, `plot_graph.py` | Hand-checkable traces, 20-scenario pilot, graph figure |
+| `tests/` | pytest suites: model, simulator, pilot, commitment policy, planner, combiner |
+| `results/`, `figures/` | Committed outputs |
+| `paper/` | `main.tex`, `related_work.tex`, `experiments_setup.tex`, `references.bib`, AAAI-27 style files |
+| `writeup/jolie/` | `REPORT.md` (what was run and verified), `ISSUES.md`, `admin_checklist.md` |
+| `run_pomdp_baselines.py`, `results/pomdp_baselines/` | *pending*: QMDP and myopic value-of-information baselines (`qmdp`, `voi_myopic`) |
+| `scaling/` (run with `python -m scaling.run`) | *pending*: planner scaling experiments; exact command confirmed at integration |
+| `writeup/juli/theory.tex`, `writeup/juli/scaling.tex` | *pending*: theory section and scaling results for the paper |
+| `run_ablation_v2.py`, `results/ablation_v2/` | *pending*: revised commitment rule (`commitment_v2_full`, `commitment_v2_no_term`) |
+| `run_sensitivity.py` | *pending*: sensitivity sweeps |
+| `writeup/summer/heuristic.tex`, `writeup/summer/sensitivity.tex` | *pending*: heuristic section and sensitivity results for the paper |
 
 ## Hospital graph (synthetic, not a real layout)
 
@@ -100,19 +150,19 @@ These numbers are synthetic, not hospital data. `[1,0,0] T_Z^2 = [0.7225, 0.175,
 
 Reports are exact about the status at τ, and delays are independent of `z`. The robot's actions do not affect the request.
 
-## Baseline sweep and comparison (branch `experiments/baseline-sweep`)
+## Baseline sweep and comparison
 
-`run_baseline_sweep.py` runs `NeverQuery()`, `PeriodicQuery(3)`, and `InfoAgeQuery(3)` with the same settings as `run_ablation.py` on `experiments/ablation` (commit 3042839): horizon 20, `T_Z`, seeds 1000–1499, reversal costs 0/10/20, and delay profiles `immediate={0:1.0}`, `default=DELAY_PROBS`, `fixed_3={3:1.0}`. One scenario per (delay profile, seed) is shared by every policy and reversal cost. The output, `results/baseline_sweep/episodes.csv`, has 13,500 rows and uses the ablation CSV header.
+`run_baseline_sweep.py` runs `NeverQuery()`, `PeriodicQuery(3)`, and `InfoAgeQuery(3)` with the same settings as `run_ablation.py`: horizon 20, `T_Z`, seeds 1000–1499, reversal costs 0/10/20, and delay profiles `immediate={0:1.0}`, `default=DELAY_PROBS`, `fixed_3={3:1.0}`. One scenario per (delay profile, seed) is shared by every policy and reversal cost.
 
-`combine_experiment_results.py` pairs `commitment_full` with each comparator by (delay profile, reversal cost, seed). It reports the mean reward difference with a 95% paired bootstrap interval (2000 resamples, seed 20261130, the same as the ablation), plus correct and incorrect delivery rates, queries, and reversals. Decision timings are left out unless `--compare-timing` is passed, which is only valid when every CSV came from the same machine.
+`combine_experiment_results.py` pairs `commitment_full` with each comparator by (delay profile, reversal cost, seed). It reports the mean reward difference with a 95% paired bootstrap interval (2000 resamples, seed 20261130, the same as the ablation), plus correct and incorrect delivery rates, queries, and reversals. Every input must have the shared CSV header, all 9 cells and seeds 1000–1499, no duplicate keys, and policy names not used by another input. Decision timings are left out unless `--compare-timing` is passed, which is only valid when every CSV came from the same machine.
 
 ```bash
-python run_baseline_sweep.py --smoke     # seeds 0-19 -> results/baseline_sweep/smoke/ (not committed)
-python run_baseline_sweep.py             # seeds 1000-1499 -> results/baseline_sweep/episodes.csv
-git fetch origin experiments/ablation
-git show 3042839:results/ablation/episodes.csv > ablation_episodes.csv
-python combine_experiment_results.py --ablation-csv ablation_episodes.csv
-python combine_experiment_results.py --ablation-csv ablation_episodes.csv --planner-csv <planner episodes.csv>
+python combine_experiment_results.py --ablation-csv results/ablation/episodes.csv \
+    --planner-csv results/planner/episodes.csv
+# at integration:
+python combine_experiment_results.py --ablation-csv results/ablation/episodes.csv \
+    --planner-csv results/planner/episodes.csv \
+    --extra-csv results/pomdp_baselines/episodes.csv --extra-csv results/ablation_v2/episodes.csv
 ```
 
 Outputs in `results/baseline_sweep/`: `paired_comparison.csv`, `policy_summary.csv`, `comparison_tables.md`, `paired_comparison.png`, and `comparison_inputs.json` (input row counts and SHA-256 hashes).
