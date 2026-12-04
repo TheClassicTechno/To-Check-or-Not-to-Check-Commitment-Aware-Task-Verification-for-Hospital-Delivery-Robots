@@ -49,13 +49,14 @@ this as a partially observable Markov decision process (POMDP) with delayed,
 timestamped status reports and a costly-to-reverse commitment segment. We prove
 that the latest report, its sample time and the send time of a pending query
 are a sufficient statistic, so the planning problem has only
-$O(P H^2 D_{\max})$ information states and can be solved exactly. The exact
-planner beats every other policy we test on the main grid, on 30 random
-hospital graphs of up to 100 nodes, and under an added lateness cost. Its
+$O(P H^2 (1+D_{\max}))$ information states, for $P$ robot positions, horizon
+$H$ and maximum reply delay $D_{\max}$, and can be solved exactly. No policy we
+test significantly beats the exact planner, on the main grid, on 30 random
+hospital graphs of up to 100 nodes, or under an added lateness cost. Its
 optimal query rule is close to an information-age threshold that depends
 strongly on location. Against general-purpose solvers given the same model,
-SARSOP recovers the planner's policy after a minute of offline solving, while
-the online solvers fall short: DESPOT by 1--5 reward, and POMCP by 5--15 even
+SARSOP matches the planner's policy after a minute of offline solving (exactly,
+in 8 of 9 settings), while the online solvers fall short: DESPOT by 1--5 reward, and POMCP by 5--15 even
 with 10{,}000 simulations per decision.
 The exact planner builds its whole policy in 0.06--0.32\,s.
 \end{abstract}
@@ -194,7 +195,7 @@ policy among all history-dependent policies.
 \label{cor:size}
 With $P$ robot positions (nodes and interior edge points, per direction), the
 number of information states is at most
-$3P(1+D_{\max})H(H+1)/2 = O(PH^2D_{\max})$, and each backup has at most four
+$3P(1+D_{\max})H(H+1)/2 = O(PH^2(1+D_{\max}))$, and each backup has at most four
 successors per action.
 \end{corollary}
 
@@ -237,7 +238,8 @@ use $\gamma=0.9999$, which changes any return by under 0.2\%. We run the referen
 solver with 10\,s and 60\,s limits.
 
 \textbf{POMCP} \citep{silver2010monte} runs Monte Carlo tree search over
-action--observation histories with UCB1. Because the exact belief is known
+action--observation histories with the UCB1 rule
+\citep{auer2002finite}. Because the exact belief is known
 (Lemma~\ref{lem:belief}), we sample each simulation's root state from it
 exactly, so there is no particle deprivation. The rollout moves along a shortest
 route to ED.
@@ -254,7 +256,9 @@ shortest-route-to-ED default policy or the paper's mode-MDP default policy.
 \textbf{Tuning.} Each online solver is tuned separately for each budget, on
 seeds 0--199 at the default delay and $\crev=10$, disjoint from the evaluation
 seeds. For POMCP we pick the UCB constant $c\in\{1,3,10,30,100,300\}$ and the
-rollout. For DESPOT we pick $\lambda\in\{0,0.01,0.1,1,10\}$, the set used in the
+rollout (uniformly random or shortest route to ED). At 10{,}000 simulations, to
+save time, we search $c\in\{10,30,100,160,300\}$ with the shortest-route
+rollout only. For DESPOT we pick $\lambda\in\{0,0.01,0.1,1,10\}$, the set used in the
 paper, and the default policy. A constant tuned at one POMCP budget does not
 transfer. The best $c$ is 100 at 100 and 10{,}000 simulations, but 10 at 1{,}000,
 and with $c=10$, 10{,}000 simulations scored no better than 1{,}000.
@@ -278,7 +282,8 @@ route of 7--15 steps. These runs use the default delay, $\crev=10$ and seeds
 1000--1199. \textbf{Lateness.} An optional cost $c_\ell\in\{0,1,2,4\}$ is charged
 for every step that ends with the request still valid; $c_\ell=0$ reproduces all
 other results exactly. \textbf{Hardware.} Juli's experiments ran on an Apple M5
-laptop (10 cores) with Python 3.13 and NumPy 2.5. Online solvers ran in 8 worker
+laptop (10 cores) with Python 3.13 and NumPy 2.5 \citep{harris2020array};
+figures use Matplotlib \citep{hunter2007matplotlib}. Online solvers ran in 8 worker
 processes, so their decision times are approximate. SARSOP ran single-threaded
 on an otherwise idle machine. Code and data for every number are in the project
 repository.
@@ -313,12 +318,14 @@ Fixed 3   & 20 & \textbf{17.2} & 14.7 & $-2.5$ [$-5.0$, $-0.0$]   & $-21.5$ \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:main} shows that the exact planner scores highest in every
-setting. Myopic VOI is the strongest cheap baseline when replies are delayed.
+Table~\ref{tab:main} shows that the exact planner scores highest of these
+policies in every setting. Myopic VOI is the strongest cheap baseline when replies are delayed.
 With immediate replies it over-queries (6.0 queries per episode) and trails by
 22, because it cannot see that querying later is cheaper. QMDP scores $-21.46$
 in every setting. It assumes the status will be revealed for free, so it never
-queries, and it waits at the hedge point until the horizon.
+queries. Waiting near the hedge point always looks valuable to it, so it stays
+there until the last step and then delivers to ALT. By then the request is
+usually invalid (79\% of its episodes).
 \teammate{Rows for Never / Periodic-3 / Info-age-3 / commitment rule, and the commitment-term ablation, from results/baseline\_sweep and results/ablation.}
 
 \subsection{When is querying optimal?}
@@ -369,7 +376,7 @@ solve time. The exact planner builds its table once, in 0.06--0.32\,s.}
 \end{figure}
 
 Figure~\ref{fig:solvers} summarizes the comparison. \textbf{SARSOP} finds the
-optimal policy. All 18 of its runs bracket the exact discounted optimum. With
+optimal policy, or one within noise of it. All 18 of its runs bracket the exact discounted optimum. With
 immediate replies it closes the bound gap in 0.1--0.2\,s. With delayed replies,
 after 60\,s the gap is at most 1.63 and is fully closed in only one of the six
 settings. Scored undiscounted, its 60\,s policies earn exactly the planner's
@@ -403,7 +410,8 @@ handle them better than POMCP's rollouts, but neither matches enumerating the
 compact statistic.
 
 \subsection{Scaling to larger hospital graphs}
-% Sources: results/scaling/{graphs,summary,episodes}.csv; scaling.png from scaling/plot.py.
+% Sources: results/scaling/{graphs,summary,episodes}.csv; gaps and per-graph ratios from
+% writeup/juli/scaling_gaps.py; scaling.png from scaling/plot.py.
 \begin{table}[t]
 \centering
 \caption{Exact planner cost on random graphs (10 graphs per size; mean, with range).}
@@ -428,22 +436,25 @@ size. Right: exact-planner setup time against states visited, one point per grap
 \label{fig:scaling}
 \end{figure}
 
-Table~\ref{tab:scaling} confirms Corollary~\ref{cor:size}. State counts stay at
-53--62\% of the bound, and setup costs a steady 12.5--13.6\,$\mu$s per state, so
-time and memory grow linearly in $P$. A 100-node graph needs about 7\,s and
-93\,MB in pure Python. The policy ranking from the 7-node map holds at every size
-(Figure~\ref{fig:scaling}). On matched episodes the planner beats myopic VOI by
-4.9, 4.6 and 4.3 at 20, 50 and 100 nodes (95\% CIs [3.4, 6.4], [3.1, 6.0],
-[2.9, 5.8]) and the commitment policy by 19.5--26.3. These intervals resample
+Table~\ref{tab:scaling} confirms Corollary~\ref{cor:size}. State counts are
+41--68\% of the bound on each graph, and setup costs 11.6--18.9\,$\mu$s per state
+(12.4--13.5 on average per size), so time and memory grow roughly linearly in
+$P$. A 100-node graph needs about 7\,s and
+93\,MB in pure Python. As on the 7-node map, the planner is best and myopic VOI second at
+every size (Figure~\ref{fig:scaling}). On matched episodes the planner beats
+myopic VOI by 4.9, 4.6 and 4.3 at 20, 50 and 100 nodes (95\% CIs [3.4, 6.5],
+[3.1, 5.9], [2.9, 5.8]) and the commitment policy by 19.5--26.3. These intervals resample
 episodes, not graphs. Myopic VOI needs no table, and all its decisions in 200
-episodes take 0.2--0.85\,s per graph, less than the planner's setup alone.
+episodes take 0.12--1.6\,s per graph, less than the planner's setup alone on
+every graph.
 \pending{SARSOP (60\,s per graph), POMCP (1{,}000 and 10{,}000 simulations) and DESPOT (100 explorations) on the same 30 graphs, paired with the planner (results/scaling/solvers/summary.csv). Flat SARSOP models have 15k--85k states.}
 
 \subsection{Robustness: adding a lateness cost}
 % Source: results/lateness/{summary,episodes}.csv.
 With only a step cost of 1, delay is cheap, and the planner exploits it. With
-immediate replies it walks to the hedge point and polls there; in an episode
-where the request stays active, it delivers at $t=17$ instead of $t=7$. Adding a
+immediate replies it walks to the hedge point and polls there. In a test
+episode where the request stays active, it delivers at $t=17$, although the
+shortest route takes 7 steps. With $c_\ell=2$ it delivers at $t=10$. Adding a
 lateness cost $c_\ell$ removes this stall once $c_\ell$ is large enough
 (Table~\ref{tab:lateness}). The required $c_\ell$ grows with $\crev$, because a
 costly reversal makes waiting for information more valuable. Under the default
@@ -500,8 +511,9 @@ Whether a delivery robot should check its task depends on how stale its
 information is and how close it is to a costly commitment. For delayed,
 timestamped reports we showed that the latest report and the pending query's
 send time are a sufficient statistic. This makes exact planning tractable and
-fast, and the resulting policy beats every heuristic and general-purpose solver
-we tried, including on graphs of up to 100 nodes and under urgency.
+fast. No heuristic or general-purpose solver we tried significantly beats the
+resulting policy, including on graphs of up to 100 nodes and under urgency. Only
+SARSOP, after a minute of offline solving, matches it.
 
 \section*{Contributions}
 \textbf{Juli:} the sufficient-statistic theory and proofs
