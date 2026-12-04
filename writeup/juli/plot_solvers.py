@@ -48,7 +48,7 @@ def main():
             ax.errorbar(x, y, yerr=err, color=color, marker=marker, lw=1, capsize=2,
                         label=label)
             for i, (xx, yy, r) in enumerate(zip(x, y, sel)):
-                offset = (4, -10 - 9 * i) if solver == "sarsop" else (4, -10)
+                offset = {"sarsop": (4, -10 - 9 * i), "despot": (4, 5)}.get(solver, (4, -10))
                 ax.annotate(budget_label(r["policy"]), (xx, yy), textcoords="offset points",
                             xytext=offset, fontsize=7, color=color)
         ax.set_xscale("log")
