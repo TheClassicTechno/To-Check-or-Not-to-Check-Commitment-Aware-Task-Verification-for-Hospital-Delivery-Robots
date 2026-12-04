@@ -55,9 +55,11 @@ test significantly beats the exact planner, on the main grid, on 30 random
 hospital graphs of up to 100 nodes, or under an added lateness cost. Its
 optimal query rule is close to an information-age threshold that depends
 strongly on location. Against general-purpose solvers given the same model,
-SARSOP matches the planner's policy after a minute of offline solving (exactly,
-in 8 of 9 settings), while the online solvers fall short: DESPOT by 1--6 reward, and POMCP by 5--15 even
-with 10{,}000 simulations per decision.
+on the main map SARSOP matches the exact planner's episode rewards in eight
+of nine settings with a 60\,s search cap. DESPOT trails by 1--6 reward, and
+POMCP trails by 5--15 even with 10{,}000 simulations per decision. Across the
+larger layouts, POMCP at 1{,}000 simulations per decision trails by 28--32
+reward on average at each size.
 The exact planner builds its whole policy in 0.06--0.32\,s.
 \end{abstract}
 
@@ -258,7 +260,7 @@ export each setting as a flat POMDP with state (time, position, status,
 pending reply), which has 1{,}274--4{,}955 reachable states, 9 actions (illegal
 actions cost 1{,}000) and 4 observations. A test propagates the exact planner's
 policy through this model without sampling and recovers its value to
-$10^{-9}$, so the two are the same POMDP. SARSOP needs a discount below 1, so we
+within $10^{-9}$. SARSOP needs a discount below 1, so we
 use $\gamma=0.9999$, which changes any return by under 0.2\%. We run the reference
 solver with 10\,s and 60\,s limits.
 
@@ -266,8 +268,11 @@ solver with 10\,s and 60\,s limits.
 action--observation histories with the UCB1 rule
 \citep{auer2002finite}. Because the exact belief is known
 (Lemma~\ref{lem:belief}), we sample each simulation's root state from it
-exactly, so there is no particle deprivation. The rollout moves along a shortest
-route to ED.
+exactly. The rollout moves along a shortest route to ED. We checked the joint
+distribution of current status, pending report status, and arrival time against
+the analytic model. With matched status and delay draws, the POMCP model
+reproduced all 12{,}960 simulator steps in 1{,}152 scripted episodes across
+the three delay profiles.
 
 \textbf{DESPOT} \citep{ye2017despot} searches a sparse tree built from $K$
 sampled scenarios (a start state plus a fixed random-number stream), with
@@ -414,14 +419,14 @@ solve time. The exact planner builds its table once, in 0.06--0.32\,s.}
 \label{fig:solvers}
 \end{figure}
 
-Figure~\ref{fig:solvers} summarizes the comparison. \textbf{SARSOP} finds the
-optimal policy, or one within noise of it. All 18 of its runs bracket the exact discounted optimum. With
-immediate replies it closes the bound gap in 0.1--0.2\,s. With delayed replies,
-after 60\,s the gap is at most 1.63 and is fully closed in only one of the six
-settings. Scored undiscounted, its 60\,s policies earn exactly the planner's
-reward on every episode in 8 of 9 settings. The ninth (default delay,
-$\crev=10$) differs by $-0.49$ [$-1.22$, $0.00$]. The exact planner reaches the
-same policy in 62--319\,ms and certifies that it is optimal.
+Figure~\ref{fig:solvers} summarizes the original comparison. All 18
+\textbf{SARSOP} runs bracket the exact discounted optimum at the precision
+reported by APPL. With immediate replies the solver closes the bound gap
+in 0.1--0.2\,s. With delayed replies the gap is at most 1.63 after 60\,s.
+The 60\,s policies match the exact planner's undiscounted reward on all 500
+episodes in eight of nine settings. The mean paired gap in the remaining
+setting (default delay, $\crev=10$) is $-0.49$ [$-1.22$, $0.00$].
+The exact planner builds its policy in 62--319\,ms.
 
 \textbf{DESPOT} with 100 explorations per decision comes within 1.4--5.3 reward
 of the planner in all 9 settings. The gap is significant in 4 of them, at
@@ -451,6 +456,21 @@ sparsely rewarded information-gathering plans with delayed observations are a
 known hard case for sample-based tree search. DESPOT's scenario-based bounds
 handle them better than POMCP's rollouts, but neither matches enumerating the
 compact statistic.
+
+% Source: results/solver_audit/fresh_confirmation.csv and
+% results/solver_audit/confirmation/sarsop_solve_metadata.json.
+\textbf{Fresh-seed confirmation.} We repeated the seven-node comparison
+for POMCP and SARSOP at $\crev=10$ with 500 new paired scenarios per delay
+profile (seeds 2000--2499). POMCP kept its original tuned settings and used
+a separate search random stream. At 10{,}000 simulations per decision, it
+trailed the exact planner by 6.21 [2.64, 9.95], 12.36 [6.81, 17.42], and
+13.92 [9.15, 19.03] reward with immediate, default, and fixed three-step
+replies, respectively (95\% paired bootstrap intervals). SARSOP matched the
+exact planner's undiscounted reward on all 1{,}500 episodes. Exact
+probability propagation through the saved SARSOP policies also recovered
+the optimal expected reward within $10^{-10}$ in each of the three settings.
+SARSOP used a 60\,s search cap and took 0.27--67.39\,s of solver wall time,
+including model loading and policy export.
 
 \subsection{Scaling to larger hospital graphs}
 % Sources: results/scaling/{graphs,summary,episodes}.csv; gaps and per-graph ratios from
@@ -490,7 +510,26 @@ myopic VOI by 4.9, 4.6 and 4.3 at 20, 50 and 100 nodes (95\% CIs [3.4, 6.5],
 episodes, not graphs. Myopic VOI needs no table, and all its decisions in 200
 episodes take 0.12--1.6\,s per graph, less than the planner's setup alone on
 every graph.
-\pending{SARSOP (60\,s per graph), POMCP (1{,}000 and 10{,}000 simulations) and DESPOT (100 explorations) on the same 30 graphs, paired with the planner (results/scaling/solvers/summary.csv). Flat SARSOP models have 15k--85k states.}
+% Sources: results/scaling/solvers/pomcp_1000_by_size.csv and
+% results/scaling/solvers/sarsop_60s_graph50_g0/.
+
+\textbf{POMCP.} At 1{,}000 simulations per decision, POMCP used the
+shortest-route-to-ED rollout and $c=10$ selected on the seven-node map.
+It earned lower mean reward than the exact planner on all 30 layouts.
+At 20, 50, and 100 nodes, the mean paired gaps (POMCP minus exact) were
+$-28.09$ [$-33.80$, $-22.72$], $-28.81$ [$-35.05$, $-23.15$], and
+$-32.24$ [$-39.38$, $-25.38$], respectively. The 95\% bootstrap intervals
+resample layouts and shared scenario seeds in 2{,}000 draws.
+
+\textbf{SARSOP pilot.} On one 50-node layout (graph 0), SARSOP matched the
+exact planner's undiscounted reward on all 200 paired episodes. Both averaged
+21.425 reward and made 82 correct deliveries. The flat model had 42{,}365
+states. The solver reached its 60\,s search cap and took 260\,s of wall time
+including model loading and policy export. The exported policy occupied
+3.03\,GiB. At $\gamma=0.9999$, the final bounds at the initial belief
+[20.9179, 20.9762] contained the exact discounted value of 20.9185.
+% Pending on the scaling layouts: POMCP at 10,000 simulations and DESPOT at
+% 100 explorations. The SARSOP result above is a single-layout pilot.
 
 \subsection{Robustness: adding a lateness cost}
 % Source: results/lateness/{summary,episodes}.csv.
@@ -584,8 +623,9 @@ does not affect the request. The theory needs exact reports and delays that do
 not depend on the status. Lost replies keep the theory intact if losses are
 independent of $z$, but noisy reports or status-dependent delays break it and
 would require a likelihood-weighted belief. Online solver budgets were tuned at
-one setting and timed on a shared machine. The scaling intervals ignore
-variation between graphs.
+one setting and timed on a shared machine. The heuristic scaling intervals
+reflect variation across seeds. The POMCP intervals also reflect variation
+across layouts. The SARSOP scaling pilot covers one layout.
 \textbf{Future work.} Noisy or status-dependent replies, several concurrent
 requests, learning $T$ and $p_D$ from hospital logs, and a closed-form,
 location-dependent threshold rule distilled from the exact planner.
@@ -596,8 +636,9 @@ information is and how close it is to a costly commitment. For delayed,
 timestamped reports we showed that the latest report and the pending query's
 send time are a sufficient statistic. This makes exact planning tractable and
 fast. No heuristic or general-purpose solver we tried significantly beats the
-resulting policy, including on graphs of up to 100 nodes and under urgency. Only
-SARSOP, after a minute of offline solving, matches it.
+resulting policy, including on graphs of up to 100 nodes and under urgency.
+SARSOP matched its episode rewards on the 50-node pilot layout with a 60\,s
+search cap and 260\,s of solver wall time.
 
 \section*{Contributions}
 \textbf{Juli:} the sufficient-statistic theory and proofs
@@ -610,7 +651,9 @@ and extended it to account for the cost of missing a change in the delivery
 request. She evaluated the rule in paired ablations and compared it with
 heuristic baselines in the sensitivity study. She compared policies under
 a one-query budget, reanalyzed traces from Juli's lateness study, and
-prepared the urgency figure and accompanying results text.
+prepared the urgency figure and accompanying results text. She also ran the
+POMCP scaling experiment at 1,000 simulations per decision and the 50-node
+SARSOP pilot.
 \teammate{Jolie: reproduction, paired evaluation, related work, paper integration. Please edit to match what each person did.}
 
 \bibliographystyle{plainnat}
