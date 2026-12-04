@@ -16,7 +16,18 @@ Example:
 
 --extra-csv PATH (repeatable) adds any other episode CSV with the same header,
 grid, and seeds. Its policies must not reuse a name from another input; they
-are added as comparators after the planner, in the order given.
+are added as comparators after the planner, in the order given. Write
+PATH@SUFFIX to append SUFFIX to that file's policy names, e.g.
+results/ablation_v2/no_fallback/episodes.csv@_no_fallback.
+
+All results on the shared grid:
+    python combine_experiment_results.py --ablation-csv results/ablation/episodes.csv \\
+        --planner-csv results/planner/episodes.csv \\
+        --extra-csv results/ablation_v2/episodes.csv \\
+        --extra-csv results/ablation_v2/no_fallback/episodes.csv@_no_fallback \\
+        --extra-csv results/pomdp_baselines/episodes.csv \\
+        --extra-csv results/pomcp/episodes.csv \\
+        --extra-csv results/sarsop/episodes.csv --out results/combined
 """
 
 import argparse
@@ -177,8 +188,11 @@ def write_markdown(path, comparisons, policy_summaries, inputs, timing):
 def plot(path, comparisons, comparators):
     cells = list(dict.fromkeys((row["delay_profile"], row["reversal_cost"]) for row in comparisons))
     palette = ["#2466a6", "#9a4c10", "#496955", "#7a3b8f", "#a03050", "#5c6b73"]
+    if len(comparators) > len(palette):
+        palette = [matplotlib.colors.to_hex(c) for c in plt.get_cmap("tab20").colors]
     colors = {name: palette[i % len(palette)] for i, name in enumerate(comparators)}
-    figure, axis = plt.subplots(figsize=(11, 6.4), layout="constrained")
+    height = max(6.4, 0.06 * len(cells) * len(comparators) + 2)
+    figure, axis = plt.subplots(figsize=(11, height), layout="constrained")
     offsets = np.linspace(-0.3, 0.3, len(comparators)) if len(comparators) > 1 else [0.0]
     axis.axvline(0, color="#63707e", linewidth=1, linestyle="--", zorder=1)
     for comparator, offset in zip(comparators, offsets):
@@ -213,7 +227,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "baseline_sweep")
     parser.add_argument("--compare-timing", action="store_true",
                         help="Include decision_ms. Only valid if all CSVs came from the same machine.")
-    parser.add_argument("--extra-csv", type=Path, action="append", default=[], metavar="PATH",
+    parser.add_argument("--extra-csv", action="append", default=[], metavar="PATH[@SUFFIX]",
                         help="Another episode CSV with new policy names. Repeatable.")
     args = parser.parse_args(argv)
 
@@ -230,9 +244,15 @@ def main(argv=None):
         rows += planner
         inputs["planner"] = planner_info
         comparators += planner_info["policies"]
-    for index, path in enumerate(args.extra_csv, start=1):
+    for index, spec in enumerate(args.extra_csv, start=1):
         label = f"extra_{index}"
+        path, _, suffix = str(spec).partition("@")
         extra, extra_info = load_episodes(path, label)
+        if suffix:
+            for row in extra:
+                row["policy"] += suffix
+            extra_info["policies"] = [policy + suffix for policy in extra_info["policies"]]
+            extra_info["policy_suffix"] = suffix
         clash = set(extra_info["policies"]) & ({REFERENCE} | set(comparators))
         if clash:
             raise ValueError(f"{label} ({path}): policy names already used by other inputs: {sorted(clash)}")

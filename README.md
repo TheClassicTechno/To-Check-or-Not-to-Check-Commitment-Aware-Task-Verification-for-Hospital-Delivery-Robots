@@ -75,7 +75,7 @@ Files marked *pending* come from teammates' branches and arrive at integration (
 | `run_baseline_sweep.py` | Three baselines → `results/baseline_sweep/episodes.csv` (13,500 rows) |
 | `run_planner_benchmark.py` | Planner → `results/planner/` (4,500 rows) |
 | `run_timing.py` | All six policies timed on one machine → `results/timing/` (27,000 rows) |
-| `combine_experiment_results.py` | Paired comparison against `commitment_full` → `results/baseline_sweep/` tables and figure; `--extra-csv` (repeatable) adds more policies |
+| `combine_experiment_results.py` | Paired comparison against `commitment_full` → `results/baseline_sweep/` tables and figure; `--extra-csv` (repeatable) adds more policies; `results/combined/` has every shared-grid result |
 | `reproduce_all.sh` | Tests, smoke runs, full runs, comparison |
 | `requirements.txt`, `ENVIRONMENT.md`, `LICENSE` | Pinned packages, timing machine, MIT license (placeholder; the team must confirm it) |
 | `tools/anonymize_export.py` | Anonymized export for double-blind supplementary material |
@@ -159,10 +159,16 @@ Reports are exact about the status at τ, and delays are independent of `z`. The
 ```bash
 python combine_experiment_results.py --ablation-csv results/ablation/episodes.csv \
     --planner-csv results/planner/episodes.csv
-# at integration:
+# every result on the shared grid -> results/combined/
 python combine_experiment_results.py --ablation-csv results/ablation/episodes.csv \
     --planner-csv results/planner/episodes.csv \
-    --extra-csv results/pomdp_baselines/episodes.csv --extra-csv results/ablation_v2/episodes.csv
+    --extra-csv results/ablation_v2/episodes.csv \
+    --extra-csv results/ablation_v2/no_fallback/episodes.csv@_no_fallback \
+    --extra-csv results/pomdp_baselines/episodes.csv \
+    --extra-csv results/pomcp/episodes.csv \
+    --extra-csv results/sarsop/episodes.csv --out results/combined
 ```
 
-Outputs in `results/baseline_sweep/`: `paired_comparison.csv`, `policy_summary.csv`, `comparison_tables.md`, `paired_comparison.png`, and `comparison_inputs.json` (input row counts and SHA-256 hashes).
+Outputs in `results/baseline_sweep/` (or `--out`): `paired_comparison.csv`, `policy_summary.csv`, `comparison_tables.md`, `paired_comparison.png`, and `comparison_inputs.json` (input row counts and SHA-256 hashes). `PATH@SUFFIX` appends SUFFIX to that file's policy names, which keeps the two v2 runs apart.
+
+`results/combined/` pairs `commitment_full` with 16 comparators. Lateness, scaling, sensitivity and timing use other grids or reward terms and are not in it.
