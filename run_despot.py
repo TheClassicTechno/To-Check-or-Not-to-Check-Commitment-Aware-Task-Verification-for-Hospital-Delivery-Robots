@@ -20,7 +20,9 @@ seeded with the episode seed. decision_ms is measured inside each worker;
 with several workers sharing the CPU it is approximate.
 
 Writes results/despot/: tuning_<trials>.csv, episodes.csv (shared header),
-summary.csv (smoke_ prefix for --smoke).
+summary.csv (smoke_ prefix for --smoke). Evaluation rows are also appended to
+partial_<trials>.jsonl as they finish, so an interrupted run resumes when
+rerun (delete those files to start over).
 """
 
 import argparse
@@ -30,6 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
+from checkpoint import run_resumable
 from despot import DEFAULTS, DESPOTPolicy
 from run_planner_benchmark import (DELAY_PROFILES, EPISODE_FIELDS, EVALUATION_SEEDS, HORIZON,
                                    REVERSAL_COSTS, SMOKE_SEEDS, TimedPolicy)
@@ -123,7 +126,10 @@ def main():
         sel = cells or [(p, cost) for p in DELAY_PROFILES
                         for cost in BUDGET_COSTS.get(trials, REVERSAL_COSTS)]
         jobs = [(p, cost, s, trials, lam, default) for p, cost in sel for s in seeds]
-        rows += run_jobs(jobs)
+        # Saved row by row; rerunning the same command resumes (checkpoint.py).
+        rows += run_resumable(run_one, jobs, job_key=lambda j: (j[0], j[1], j[2]),
+                              row_key=lambda r: (r["delay_profile"], r["reversal_cost"], r["seed"]),
+                              path=OUT / f"{prefix}partial_{trials}.jsonl", workers=WORKERS)
         print(f"budget {trials} (lambda={lam}, default={default}): {len(rows)} rows", flush=True)
     keys = [(r["delay_profile"], r["reversal_cost"], r["seed"], r["policy"]) for r in rows]
     if len(keys) != len(set(keys)):
