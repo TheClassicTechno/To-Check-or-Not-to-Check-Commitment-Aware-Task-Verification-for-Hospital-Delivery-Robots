@@ -1,0 +1,73 @@
+% Lateness study (Juli). Standalone: included from paper/main.tex with \input.
+% Numbers come from results/lateness/{summary,episodes}.csv (python run_lateness.py).
+\section{Adding Urgency: a Lateness Cost}
+\label{sec:lateness}
+
+\paragraph{Why.}
+Our base rewards charge only 1 per step, so delay is cheap. The exact planner uses
+this. With immediate replies it moves one step toward ALT, to a \emph{hedge point}
+from which either destination is close, and queries there for several steps. In an
+episode where the request stays active, it delivers at $t=17$ instead of $t=7$. For
+an emergency delivery a reviewer would call that a modeling artifact. We therefore
+add an optional cost $c_\ell$, charged for every step that ends with the request
+still valid ($z_{t+1}\ne\mathrm{Inv}$). It applies to the arrival step and to every
+step up to a timeout. The planner models it exactly as
+$c_\ell\,P(z_{t+1}\ne\mathrm{Inv})$, and QMDP and myopic VOI use the same rewards.
+$c_\ell=0$ reproduces every earlier result exactly: all 31{,}500 overlapping
+episodes match.
+
+A first version, a correct-delivery reward that decays with arrival time, made
+stalling \emph{worse}. It shrinks the upside of committing while the penalties for
+a wrong delivery or a timeout stay fixed, and a timeout pays no lateness at all. In
+an always-active test episode with a decay of 8 per step, the planner chose to time
+out.
+
+\paragraph{Results.}
+We rerun the main grid (3 delay profiles $\times$ reversal costs 0/10/20, seeds
+1000--1499) with $c_\ell\in\{0,1,2,4\}$ for all seven policies: 126{,}000 episodes.
+Table~\ref{tab:lateness} shows the share of planner episodes that query at the hedge
+point. Urgency removes the stall once $c_\ell$ is large enough, and the required
+$c_\ell$ grows with the reversal cost. A reversal makes a wrong commitment more
+expensive, which makes waiting for information more valuable. Under immediate
+replies at reversal cost 10, the planner's correct ED deliveries arrive at $t=10$
+instead of $t=17$ once $c_\ell\ge 2$, while its correct-delivery rate moves only
+from 54.8\% to 51.4\%.
+
+Under the default delays, the planner still visits the hedge point in 35\% of
+episodes at every $c_\ell$ we tried. There it is waiting for a reply already in
+flight, which is worth more than a few steps. We read this as rational hedging
+under delayed information, not as an artifact of cheap delay.
+
+\begin{table}[t]
+\centering
+\caption{Share of exact-planner episodes that query at the hedge point (one step
+from J2 toward ALT), by lateness cost $c_\ell$. 500 episodes per cell.}
+\label{tab:lateness}
+\begin{tabular}{llcccc}
+\hline
+Delay & Reversal & $c_\ell=0$ & 1 & 2 & 4 \\
+\hline
+Immediate & 0  & 1.00 & 0.00 & 0.00 & 0.00 \\
+          & 10 & 1.00 & 1.00 & 0.00 & 0.00 \\
+          & 20 & 1.00 & 1.00 & 1.00 & 0.00 \\
+Default   & 0  & 0.35 & 0.35 & 0.35 & 0.35 \\
+          & 10 & 0.35 & 0.35 & 0.35 & 0.35 \\
+          & 20 & 0.59 & 0.35 & 0.35 & 0.35 \\
+Fixed 3   & 0  & 0.00 & 0.00 & 0.00 & 0.00 \\
+          & 10 & 0.71 & 0.00 & 0.00 & 0.00 \\
+          & 20 & 0.71 & 0.71 & 0.00 & 0.00 \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{The ranking is robust.}
+In all 36 (delay, reversal, $c_\ell$) cells, no policy beats the exact planner on
+matched episodes. The worst case is the commitment policy under immediate replies,
+reversal cost 10 and $c_\ell=4$: the planner trails by 0.26, standard error 1.82,
+$z=-0.14$, which is noise. The middle of the ranking depends on the delay profile.
+With immediate replies, myopic VOI falls behind the commitment policy at every
+$c_\ell$ (at $c_\ell=2$: 2.8 vs 22.9; planner 23.0), because its over-querying now
+also costs lateness. Under the default and fixed 3-step delays it stays ahead of
+the commitment policy. QMDP still parks at the hedge point until the horizon at
+every $c_\ell$. It assumes the status will be revealed for free, so waiting always
+looks valuable to it.

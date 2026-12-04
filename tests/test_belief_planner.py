@@ -8,8 +8,8 @@ import pytest
 import request_model as rm
 from belief_planner import BeliefPlanner
 from request_model import ACT, DELAY_PROBS, T_Z
-from simulator import (ED, J3, J4, MOVE, QUERY, HospitalGraph, Position, RewardConfig,
-                       Scenario, make_scenario, run_episode)
+from simulator import (ED, J3, J4, MOVE, QUERY, SUPPLY, Action, HospitalGraph, Position,
+                       RewardConfig, Scenario, make_scenario, run_episode)
 
 GRAPH = HospitalGraph()
 
@@ -146,3 +146,24 @@ def test_planner_does_not_read_true_status():
     a = run_episode(p, Scenario((ACT,) * 21, (1,) * 20), GRAPH, p.R)
     b = run_episode(p, Scenario((ACT,) + (rm.INV,) * 20, (1,) * 20), GRAPH, p.R)
     assert a.trace[0]["action"] == b.trace[0]["action"]
+
+
+@pytest.mark.parametrize("delay_probs", [{0: 1.0}, DELAY_PROBS, {3: 1.0}])
+def test_state_count_within_bound(delay_probs):
+    from belief_planner import num_positions, state_bound
+    assert num_positions(GRAPH) == 19  # 7 nodes + 2*(2 + 1 + 3) interior points
+    p = planner(delay_probs)
+    assert 0 < p.cache_size() <= state_bound(GRAPH, 20, delay_probs)
+
+
+def test_immediate_replies_never_query_at_supply():
+    """With D=0 a reply can wait until the branch at J2, so querying at SUPPLY
+    is never strictly optimal, whatever the time or report age."""
+    p = BeliefPlanner({0: 1.0}, RewardConfig(reversal_cost=10), 20)
+    p.setup(HospitalGraph())
+    pos = Position(SUPPLY)
+    for t in range(20):
+        for tau in range(t + 1):
+            q = {a: p.q_value(t, pos, ACT, tau, None, a) for a in p.legal_actions(pos, None)}
+            best_other = max(v for a, v in q.items() if a.kind != QUERY)
+            assert q[Action(QUERY)] <= best_other + 1e-9

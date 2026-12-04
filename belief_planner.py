@@ -31,7 +31,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from request_model import T_Z
+from request_model import INV, T_Z
 from simulator import (MOVE, QUERY, SUPPLY, TERMINAL_NODES, WAIT, Action, DeliveryEnv,
                        Position, RewardConfig)
 
@@ -39,8 +39,12 @@ from simulator import (MOVE, QUERY, SUPPLY, TERMINAL_NODES, WAIT, Action, Delive
 class BeliefPlanner:
     name = "belief_planner"
 
-    def __init__(self, delay_probs, rewards=None, horizon=20, T=T_Z):
+    def __init__(self, delay_probs, rewards=None, horizon=20, T=T_Z, discount=1.0):
         self.R = rewards or RewardConfig()
+        # Multiplies future values only (the step's own reward, including a
+        # terminal payoff, is not discounted). 1.0 is the undiscounted problem
+        # the simulator scores; <1 matches solvers that need it (run_sarsop.py).
+        self.gamma = discount
         self.H = horizon
         self.T = np.asarray(T, dtype=float)
         self.delay = {int(d): float(p) for d, p in delay_probs.items() if p > 0}
@@ -101,21 +105,25 @@ class BeliefPlanner:
     def q_value(self, t, pos, s, tau, tp, action):
         """Expected total future reward of `action` at decision time t."""
         t1 = t + 1
+        # Lateness: charged when z_{t+1} is still valid, so its expectation is
+        # lateness_cost * P(z_{t+1} != INV) under the current belief.
+        r = -self.R.lateness_cost * (1.0 - self.belief(s, tau, t1)[INV]) if self.R.lateness_cost \
+            else 0.0
         if action.kind == MOVE:
             new_pos, rev = self.advance(pos, action.target)
-            r = -self.R.move_cost - (self.R.reversal_cost if rev else 0.0)
+            r -= self.R.move_cost + (self.R.reversal_cost if rev else 0.0)
             if new_pos.at_node and new_pos.u in TERMINAL_NODES:
                 # Scored with the belief about z_{t+1}; an unseen pending reply
                 # is averaged out, so it does not change the expectation.
                 return r + float(self.belief(s, tau, t1) @ self.payoff[new_pos.u])
         elif action.kind == WAIT:
-            new_pos, r = pos, -self.R.wait_cost
+            new_pos, r = pos, r - self.R.wait_cost
         else:  # QUERY
-            new_pos, r, tp = pos, -self.R.query_cost, t1
+            new_pos, r, tp = pos, r - self.R.query_cost, t1
         if t1 >= self.H:
             return r + self.R.timeout
         if tp is None:
-            return r + self._value(t1, new_pos, s, tau, None)
+            return r + self.gamma * self._value(t1, new_pos, s, tau, None)
         # Branch on whether the pending reply arrives at t1, and on what it says.
         q = self.arrival_prob(tp, t1)
         future = (1 - q) * self._value(t1, new_pos, s, tau, tp) if q < 1 else 0.0
@@ -123,7 +131,7 @@ class BeliefPlanner:
             b_tp = self.belief(s, tau, tp)  # distribution of the reported status
             future += q * sum(b_tp[j] * self._value(t1, new_pos, j, tp, None)
                               for j in range(3) if b_tp[j] > 0)
-        return r + future
+        return r + self.gamma * future
 
     def _value_uncached(self, t, pos, s, tau, tp):
         return max(self.q_value(t, pos, s, tau, tp, a) for a in self.legal_actions(pos, tp))
@@ -154,3 +162,19 @@ class BeliefPlanner:
 
     def cache_size(self):
         return self._value.cache_info().currsize
+
+
+def num_positions(graph):
+    """Nodes plus mid-edge points: an edge of length L has L-1 interior
+    points in each direction."""
+    return len(graph.adj) + sum(L - 1 for L in graph.length.values())
+
+
+def state_bound(graph, horizon, delay_probs):
+    """Upper bound on planning states (t, position, s, tau, pending):
+    t < H, tau <= t, s in 3 states, and pending is None or a query of age
+    0..D_max-1 (an older one must already have arrived), so
+        N <= 3 * P * (1 + D_max) * H(H+1)/2.
+    """
+    d_max = max(d for d, p in delay_probs.items() if p > 0)
+    return 3 * num_positions(graph) * (1 + d_max) * horizon * (horizon + 1) // 2

@@ -173,6 +173,10 @@ class RewardConfig:
     wait_cost: float = 1.0
     query_cost: float = 2.0
     reversal_cost: float = 10.0
+    # Urgency: every step that ends with the request still valid (ACT or RED)
+    # costs lateness_cost, including the arrival step and steps up to a
+    # timeout. 0 (the default) disables it.
+    lateness_cost: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -324,6 +328,8 @@ class DeliveryEnv:
         # Time advances; the hidden status moves to z_{t+1}.
         self.t = t + 1
         z_next = self.true_status
+        if self.R.lateness_cost and z_next != INV:
+            reward["lateness"] = -self.R.lateness_cost
         if concrete.kind == QUERY:
             delay = self.scn.delays[self.queries_sent]
             self.channel.send(z_next, tau=self.t, delay=delay)
@@ -349,7 +355,7 @@ class DeliveryEnv:
             self.done = True
             reward["terminal"] = self._terminal_reward(self.outcome)
         for k, v in reward.items():
-            self.totals[k] += v
+            self.totals[k] = self.totals.get(k, 0.0) + v
 
         self.trace.append({
             "t": t, "action": str(action), "resolved": str(concrete),
