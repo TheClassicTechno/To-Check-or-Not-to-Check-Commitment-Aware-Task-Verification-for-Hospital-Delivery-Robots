@@ -2,16 +2,8 @@
 
     python tools/anonymize_export.py /path/outside/repo/export
 
-Steps:
-  1. List tracked files with `git ls-files` and drop excluded ones: .git,
-     writeup/*/REPORT.md, writeup/*/admin_checklist.md, instructions.txt,
-     paper.txt, personal notes, and this script (it contains the names it
-     removes).
-  2. In text files, replace author names, emails, GitHub usernames, local
-     home-directory paths, and Stanford / CS238 / AA228 references.
-  3. Search the export with grep for every identifying string and exit with an
-     error if any remain (binary files included, since they cannot be edited).
-
+It skips private files and this script, then replaces names, emails, paths
+and course references. It fails if grep still finds an identifying string.
 Nothing is uploaded. See writeup/jolie/REPORT.md for the anonymous-mirror steps.
 """
 
@@ -43,8 +35,8 @@ REPLACEMENTS = [
     (r"\bJuli\b", "Author A"),
     (r"\bJolie\b", "Author B"),
     (r"\bSummer\b", "Author C"),
-    # Lowercase forms, e.g. the writeup/<name>/ folders. Applied to file paths
-    # too, so \input{../writeup/juli/...} still points at the renamed folder.
+    # Lowercase forms, e.g. the writeup/<name>/ folders. Paths are scrubbed too,
+    # so \input{../writeup/juli/...} still points at the renamed folder.
     (r"\bjuli\b", "author-a"),
     (r"\bjolie\b", "author-b"),
     (r"\bsummer\b", "author-c"),
@@ -119,7 +111,7 @@ def main():
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
-            shutil.copyfile(src, dst)  # binary: copied as is, still checked below
+            shutil.copyfile(src, dst)  # binary files are copied as is but still checked
         else:
             clean = scrub(text)
             scrubbed += clean != text

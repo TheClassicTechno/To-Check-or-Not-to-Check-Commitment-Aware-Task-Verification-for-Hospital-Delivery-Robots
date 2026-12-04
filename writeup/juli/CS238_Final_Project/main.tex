@@ -485,7 +485,7 @@ including model loading and policy export.
 
 \subsection{Scaling to larger hospital graphs}
 % Sources: results/scaling/{graphs,summary,episodes}.csv; gaps and per-graph ratios from
-% writeup/juli/scaling_gaps.py; scaling.png from scaling/plot.py.
+% writeup/juli/scaling_gaps.py; scaling.png from experiments/scaling/plot.py.
 \begin{table}[t]
 \centering
 \caption{Exact planner cost on random graphs (10 graphs per size; mean, with range).}
@@ -738,9 +738,9 @@ true upper bound, and that a closed search near the deadline chooses the exact
 planner's action.
 
 \textbf{Reproducibility.} All episodes are seeded. The commands are
-\texttt{python run\_sarsop.py}, \texttt{run\_pomcp.py}, \texttt{run\_despot.py},
-\texttt{run\_lateness.py}, \texttt{python -m scaling.run}, \texttt{python -m
-scaling.solvers}, and \texttt{writeup/juli/solver\_table.py} for the solver
+\texttt{python -m experiments.run\_sarsop}, \texttt{run\_pomcp},
+\texttt{run\_despot}, \texttt{run\_lateness}, \texttt{scaling.run},
+\texttt{scaling.solvers}, and \texttt{writeup/juli/solver\_table.py} for the solver
 table. Evaluation runs save every finished episode and resume after an
 interruption.
 

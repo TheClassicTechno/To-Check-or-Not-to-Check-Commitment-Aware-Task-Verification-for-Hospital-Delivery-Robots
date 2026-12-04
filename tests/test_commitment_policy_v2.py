@@ -2,12 +2,12 @@ from dataclasses import replace
 
 import pytest
 
-from commitment_policy import CommitmentPolicy
-from commitment_policy_v2 import CommitmentPolicyV2
-from request_model import ACT, DELAY_PROBS, RED
-from simulator import (ALT, ED, J1, J2, J3, J4, MOVE, QUERY, REROUTE, SUPPLY,
-                       Action, DeliveryEnv, HospitalGraph, Position, RewardConfig,
-                       Scenario, make_scenario, run_episode)
+from cs238.commitment_policy import CommitmentPolicy
+from cs238.commitment_policy_v2 import CommitmentPolicyV2
+from cs238.request_model import ACT, DELAY_PROBS, RED
+from cs238.simulator import (ED, J1, J2, J3, MOVE, QUERY, REROUTE,
+                             Action, DeliveryEnv, HospitalGraph, Position, RewardConfig,
+                             Scenario, make_scenario, run_episode)
 
 
 def test_pending_report_blocks_both_query_rules():
@@ -63,15 +63,13 @@ def test_new_delta_adds_a_nonnegative_outcome_term(fallback, time, location):
     new = CommitmentPolicyV2(rewards, DELAY_PROBS, info_age_threshold=fallback)
     graph = HospitalGraph()
     obs = replace(DeliveryEnv(make_scenario(0)).observe(), t=time, position=Position(location))
-    forward_cost = (graph.time_to(obs.position, J3) + 1) * rewards.move_cost
-    missed = new._missed_status_probability(obs, graph.time_to(obs.position, ED))
-    after_entry = Position(J3, J4, 1)
-    for destination, loss in ((ALT, 150), (SUPPLY, 20)):
-        inputs = (graph, obs.position, after_entry, destination, forward_cost, rewards.reversal_cost)
-        travel_delta = old._avoidable_cost(*inputs)
-        new_delta = new._delta_v2(*inputs, missed, loss)
-        assert new_delta >= travel_delta
-        assert new_delta - travel_delta == pytest.approx(missed * loss)
+    steps_to_ed = graph.time_to(obs.position, ED)
+    missed = new._missed_status_probability(obs, steps_to_ed)
+    assert old._missed_change_penalties(obs, steps_to_ed) == (0.0, 0.0)
+    penalties = new._missed_change_penalties(obs, steps_to_ed)
+    for penalty, loss in zip(penalties, (150, 20)):  # redirected (ALT), invalid (SUPPLY)
+        assert penalty >= 0
+        assert penalty == pytest.approx(missed * loss)
 
 
 def test_fallback_arrival_deadline_accounts_for_query_step_and_horizon():

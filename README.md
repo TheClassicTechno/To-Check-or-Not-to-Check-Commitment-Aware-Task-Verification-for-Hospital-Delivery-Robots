@@ -4,29 +4,61 @@
 
 This project studies when a hospital delivery robot should verify that its task is still valid. A request may stay active, be redirected to another unit, or become invalid while the robot travels. Each verification costs something, and its reply arrives after a delay. The reply reports the request's status at the time the query was sent. The central question is whether verification decisions improve when they account for an upcoming commitment segment, where turning back is expensive.
 
-## Current status (Nov 30)
+## Repository layout
 
-**Implemented and tested:**
+```
+cs238/            the model and every policy (a Python package)
+  request_model.py         T_Z, beliefs, timestamped delayed reports, one-query channel
+  simulator.py             graph, reversal rule, actions, rewards, DeliveryEnv, run_episode
+  policies.py              NeverQuery, PeriodicQuery, InfoAgeQuery, Scripted (tests)
+  commitment_policy.py     commitment-aware query rule (proposal Eq. 2), optional info-age fallback
+  commitment_policy_v2.py  v2 rule: adds the expected loss of a change that is never found
+  belief_planner.py        exact finite-horizon belief-state planner
+  pomdp_baselines.py       QMDP and myopic value-of-information
+  pomcp.py, despot.py      online POMDP solvers
+  sarsop_baseline.py       exports the model for SARSOP and runs its policy
+experiments/      one runner per experiment; each writes results/<experiment>/
+  common.py                shared grid (delays x reversal costs x seeds) and helpers
+  run_*.py                 the experiments (table below)
+  combine_experiment_results.py   paired comparisons -> results/baseline_sweep/, results/combined/
+  scaling/                 random-graph scaling study
+  demo.py, pilot.py, plot_graph.py, checkpoint.py
+results/          committed outputs, one folder per experiment
+figures/          hospital graph figure
+tests/            pytest suites
+paper/            ICAPS-27 short paper (AAAI-27 template)
+writeup/          each author's sections, reports and notes
+workshop_followup/  workshop follow-up study with its own pinned code (see its README)
+tools/            anonymized export for double-blind supplementary material
+reproduce_all.sh  tests, smoke runs, full runs, comparison tables
+```
 
-- The request-status model and a discrete-time delivery simulator on a small synthetic graph.
-- Three baselines: never query, periodic query, and an information-age threshold.
-- The commitment-aware query rule (proposal Eq. 2) with an info-age fallback (`commitment_policy.py`), plus the commitment-term ablation (`run_ablation.py`).
-- An exact finite-horizon belief-state planner (`belief_planner.py`, `run_planner_benchmark.py`).
-- A full comparison over 3 delay profiles x 3 reversal costs x 500 paired seeds (`combine_experiment_results.py`).
+Run every script from the repository root as a module, for example `python -m experiments.run_ablation`. `--smoke` runs seeds 0–19 and writes to `results/<experiment>/smoke/`, which git ignores.
+
+## Experiments
+
+The main grid is 3 delay profiles (`immediate={0:1}`, `default=DELAY_PROBS`, `fixed_3={3:1}`) × reversal costs 0/10/20 × seeds 1000–1499, horizon 20. One scenario per (delay profile, seed) is shared by every policy and cost, so results pair by seed.
+
+| Runner (`python -m experiments.…`) | Output | What it runs |
+| ---- | ---- | ---- |
+| `run_ablation` | `results/ablation/` | Commitment rule with and without its reversal term, both with the info-age-3 fallback (9,000 rows) |
+| `run_baseline_sweep` | `results/baseline_sweep/episodes.csv` | Never query, periodic-3, info-age-3 (13,500 rows) |
+| `run_planner_benchmark` | `results/planner/` | Exact belief-state planner (4,500 rows) |
+| `run_pomdp_baselines` | `results/pomdp_baselines/` | QMDP and myopic VOI (9,000 rows) |
+| `run_ablation_v2` | `results/ablation_v2/` | v2 rule with and without its reversal term, with and without the fallback |
+| `run_pomcp` | `results/pomcp/` | POMCP at 100 / 1,000 / 10,000 simulations, tuned on seeds 0–199 |
+| `run_despot` | `results/despot/` | DESPOT at 100 explorations (whole grid) and 1,000 (reversal cost 10) |
+| `run_sarsop` | `results/sarsop/` | SARSOP at 10 s and 60 s (needs the `pomdpsol` binary) |
+| `run_lateness` | `results/lateness/` | Main grid × lateness costs 0/1/2/4 × 7 policies |
+| `run_sensitivity` | `results/sensitivity/` | One-factor sweeps of change rate, query cost, segment length, horizon |
+| `run_timing` | `results/timing/` | All six original policies timed on one machine; checks rewards against the committed CSVs |
+| `scaling.run` | `results/scaling/` | Planner and policies on 20/50/100-node random graphs |
+| `combine_experiment_results` | `results/combined/` | `commitment_full` paired against every policy on the main grid |
+| `pilot` | `results/pilot/` | 20-scenario pilot of the baselines |
 
 **Commitment rule and its fallback.** Eq. 2 only checks before the robot enters J3-J4, and its delta assumes a missed change is still found later. Without a fallback the rule never queried in 6 of 9 settings and delivered to the wrong place whenever it missed a change. Both ablation arms therefore also query when the newest information is more than 3 steps old, so the ablation measures what the commitment term adds on top of info-age checking. The Eq.-2-only results are kept at commit `3042839`.
 
-```bash
-python -m pytest -q                  # all tests
-python demo.py                       # graph, belief example, 4 hand-checkable traces
-python pilot.py                      # 20-scenario pilot -> results/
-python plot_graph.py                 # figures/hospital_graph.png
-python run_ablation.py               # results/ablation/ (9,000 rows)
-python run_baseline_sweep.py         # results/baseline_sweep/episodes.csv (13,500 rows)
-python run_planner_benchmark.py      # results/planner/ (4,500 rows)
-python combine_experiment_results.py --ablation-csv results/ablation/episodes.csv \
-    --planner-csv results/planner/episodes.csv   # results/baseline_sweep/comparison_tables.md
-```
+**Paired comparisons.** `combine_experiment_results` pairs `commitment_full` with each comparator by (delay profile, reversal cost, seed). It reports the mean reward difference with a 95% paired bootstrap interval (2,000 resamples, seed 20261130, as in the ablation), plus delivery rates, queries and reversals. Every input must have the shared header, all 9 cells and seeds 1000–1499, and unique policy names; `PATH@SUFFIX` renames one file's policies (used to keep the two v2 runs apart). `results/combined/` covers every main-grid result; `results/baseline_sweep/` keeps the Nov 30 comparison. Lateness, scaling, sensitivity and DESPOT (whose 1,000-exploration run covers one cost) use other grids and are reported separately. Decision timings are compared only with `--compare-timing`, and only when every CSV came from the same machine.
 
 ## Reproducing results
 
@@ -37,16 +69,17 @@ python combine_experiment_results.py --ablation-csv results/ablation/episodes.cs
    pip install -r requirements.txt
    ```
 
-2. Run everything: tests, smoke runs (seeds 0–19), then full runs (seeds 1000–1499) and the paired comparison. The script stops at the first error. It takes about 2 minutes on the machine in `ENVIRONMENT.md`.
+2. Run the tests and experiments. The script stops at the first error. The smoke runs take a few minutes; the full POMCP, DESPOT and lateness runs take hours.
 
    ```bash
-   bash reproduce_all.sh          # tests + smoke + full
-   bash reproduce_all.sh smoke    # tests + smoke only
+   python -m pytest -q            # tests only
+   bash reproduce_all.sh smoke    # tests + smoke runs
+   bash reproduce_all.sh          # tests + smoke + full runs + comparison tables
    ```
 
-   Full runs rewrite the committed CSVs in `results/`. Rewards and outcomes are deterministic by seed, so `git diff results/` should only show `decision_ms` and files derived from it. `run_timing.py` runs first and checks every non-timing column against the committed CSVs.
+   Full runs rewrite the committed CSVs in `results/`. Rewards and outcomes are deterministic by seed, so `git diff results/` should only show `decision_ms` and files derived from it. `run_timing` runs first and checks every non-timing column against the committed CSVs.
 
-3. Compare timings only within one machine. `results/timing/` has all six policies timed on the machine described in `ENVIRONMENT.md`. The `decision_ms` columns in `results/ablation/`, `results/baseline_sweep/` and `results/planner/` came from different machines.
+3. Compare timings only within one machine. `results/timing/` has the six original policies timed on the machine in `ENVIRONMENT.md`; the other `decision_ms` columns came from different machines.
 
 4. Build the paper (AAAI-27 anonymous template, ICAPS short paper: 4 pages plus references):
 
@@ -60,38 +93,7 @@ python combine_experiment_results.py --ablation-csv results/ablation/episodes.cs
    python tools/anonymize_export.py /tmp/anon-export
    ```
 
-## Files
-
-| Path | Contents |
-| ---- | -------- |
-| `request_model.py` | `T_Z`, belief prediction, timestamped delayed reports, one-query channel |
-| `simulator.py` | Graph, reversal rule, actions, rewards, `DeliveryEnv`, `run_episode` |
-| `policies.py` | `NeverQuery`, `PeriodicQuery`, `InfoAgeQuery`, and `Scripted` (for tests) |
-| `commitment_policy.py` | Commitment-aware query rule (proposal Eq. 2) with optional info-age fallback |
-| `belief_planner.py` | Exact finite-horizon belief-state planner |
-| `run_ablation.py` | Commitment-term ablation → `results/ablation/` (9,000 rows) |
-| `run_baseline_sweep.py` | Three baselines → `results/baseline_sweep/episodes.csv` (13,500 rows) |
-| `run_planner_benchmark.py` | Planner → `results/planner/` (4,500 rows) |
-| `run_timing.py` | All six policies timed on one machine → `results/timing/` (27,000 rows) |
-| `combine_experiment_results.py` | Paired comparison against `commitment_full` → `results/baseline_sweep/` tables and figure; `--extra-csv` (repeatable) adds more policies; `results/combined/` has every shared-grid result |
-| `reproduce_all.sh` | Tests, smoke runs, full runs, comparison |
-| `requirements.txt`, `ENVIRONMENT.md`, `LICENSE` | Pinned packages, timing machine, MIT license (placeholder; the team must confirm it) |
-| `tools/anonymize_export.py` | Anonymized export for double-blind supplementary material |
-| `demo.py`, `pilot.py`, `plot_graph.py` | Hand-checkable traces, 20-scenario pilot, graph figure |
-| `tests/` | pytest suites: model, simulator, pilot, commitment policy, planner, combiner |
-| `results/`, `figures/` | Committed outputs |
-| `paper/` | `main.tex`, `related_work.tex`, `experiments_setup.tex`, `references.bib`, AAAI-27 style files |
-| `writeup/jolie/` | `REPORT.md` (what was run and verified), `ISSUES.md`, `admin_checklist.md` |
-| `run_pomdp_baselines.py`, `results/pomdp_baselines/` | QMDP and myopic value-of-information baselines (`qmdp`, `voi_myopic`) |
-| `scaling/` (run with `python -m scaling.run`) | Planner and solver scaling on 20/50/100-node graphs → `results/scaling/` |
-| `writeup/juli/theory.tex`, `writeup/juli/scaling.tex` | Theory section and scaling results for the paper |
-| `run_ablation_v2.py`, `results/ablation_v2/` | Revised commitment rule (`commitment_v2_full`, `commitment_v2_no_term`), with and without the info-age fallback |
-| `run_sensitivity.py`, `results/sensitivity/` | One-factor sensitivity sweeps |
-| `writeup/summer/heuristic.tex`, `writeup/summer/sensitivity.tex` | Heuristic section and sensitivity results for the paper |
-| `run_pomcp.py`, `run_despot.py`, `run_sarsop.py` | General POMDP solvers → `results/pomcp/`, `results/despot/`, `results/sarsop/` (SARSOP needs the `pomdpsol` binary) |
-| `run_lateness.py`, `results/lateness/` | Lateness-cost study: 9 cells x lateness 0/1/2/4 x 7 policies |
-| `writeup/juli/lateness.tex`, `writeup/juli/solvers.tex` | Lateness and solver-comparison sections |
-| `workshop_followup/` | Workshop follow-up: one-query budget and urgency audit (own README) |
+`LICENSE` is MIT as a placeholder; the team must confirm it.
 
 ## Hospital graph (synthetic, not a real layout)
 
@@ -151,26 +153,3 @@ T_Z = [[0.85, 0.10, 0.05],    # ACT can stay, be redirected, or become invalid
 These numbers are synthetic, not hospital data. `[1,0,0] T_Z^2 = [0.7225, 0.175, 0.1025]`.
 
 Reports are exact about the status at τ, and delays are independent of `z`. The robot's actions do not affect the request.
-
-## Baseline sweep and comparison
-
-`run_baseline_sweep.py` runs `NeverQuery()`, `PeriodicQuery(3)`, and `InfoAgeQuery(3)` with the same settings as `run_ablation.py`: horizon 20, `T_Z`, seeds 1000–1499, reversal costs 0/10/20, and delay profiles `immediate={0:1.0}`, `default=DELAY_PROBS`, `fixed_3={3:1.0}`. One scenario per (delay profile, seed) is shared by every policy and reversal cost.
-
-`combine_experiment_results.py` pairs `commitment_full` with each comparator by (delay profile, reversal cost, seed). It reports the mean reward difference with a 95% paired bootstrap interval (2000 resamples, seed 20261130, the same as the ablation), plus correct and incorrect delivery rates, queries, and reversals. Every input must have the shared CSV header, all 9 cells and seeds 1000–1499, no duplicate keys, and policy names not used by another input. Decision timings are left out unless `--compare-timing` is passed, which is only valid when every CSV came from the same machine.
-
-```bash
-python combine_experiment_results.py --ablation-csv results/ablation/episodes.csv \
-    --planner-csv results/planner/episodes.csv
-# every result on the shared grid -> results/combined/
-python combine_experiment_results.py --ablation-csv results/ablation/episodes.csv \
-    --planner-csv results/planner/episodes.csv \
-    --extra-csv results/ablation_v2/episodes.csv \
-    --extra-csv results/ablation_v2/no_fallback/episodes.csv@_no_fallback \
-    --extra-csv results/pomdp_baselines/episodes.csv \
-    --extra-csv results/pomcp/episodes.csv \
-    --extra-csv results/sarsop/episodes.csv --out results/combined
-```
-
-Outputs in `results/baseline_sweep/` (or `--out`): `paired_comparison.csv`, `policy_summary.csv`, `comparison_tables.md`, `paired_comparison.png`, and `comparison_inputs.json` (input row counts and SHA-256 hashes). `PATH@SUFFIX` appends SUFFIX to that file's policy names, which keeps the two v2 runs apart.
-
-`results/combined/` pairs `commitment_full` with 16 comparators. Lateness, scaling, sensitivity and timing use other grids or reward terms and are not in it.

@@ -1,5 +1,7 @@
 # Summer experiment report
 
+> **Paths (Dec 4 reorganization):** the commands and file names below are as they were when this was written. Library modules now live in `cs238/` and runners in `experiments/`; run them from the repo root as `python -m experiments.<name>` (for example `python -m experiments.run_lateness`, `python -m experiments.scaling.run`). Smoke outputs moved from `smoke_*` files to `results/<experiment>/smoke/`.
+
 Base commit `d0ba674138a6105bd683bd9d087ad989b64d8754`.
 
 ## Commands and coverage

@@ -1,5 +1,7 @@
 # Issues found in read-only files
 
+> **Paths (Dec 4 reorganization):** the commands and file names below are as they were when this was written. Library modules now live in `cs238/` and runners in `experiments/`; run them from the repo root as `python -m experiments.<name>` (for example `python -m experiments.run_lateness`, `python -m experiments.scaling.run`). Smoke outputs moved from `smoke_*` files to `results/<experiment>/smoke/`.
+
 Under the shared rules I did not edit any of these files. Everything here was checked on branch `research/jolie-repro-paper` (base `d0ba674`). None of them is a correctness bug in the simulator or the planner. Items 1 and 2 affect how the paper describes results.
 
 ## 1. With the fallback, the ablation is the same as `info_age_3` (`run_ablation.py`, `commitment_policy.py`)

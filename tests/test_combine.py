@@ -1,12 +1,12 @@
-"""combine_experiment_results.py, including --extra-csv, on small synthetic CSVs."""
+"""Tests for combine_experiment_results.py, including --extra-csv."""
 
 import csv
 import json
 
 import pytest
 
-import combine_experiment_results as combine
-from run_baseline_sweep import DELAY_PROFILES, EPISODE_FIELDS, EVALUATION_SEEDS, REVERSAL_COSTS
+from experiments.run_baseline_sweep import DELAY_PROFILES, EPISODE_FIELDS, EVALUATION_SEEDS, REVERSAL_COSTS
+import experiments.combine_experiment_results as combine
 
 
 def episode(profile, cost, seed, policy, reward):
@@ -62,7 +62,7 @@ def test_extra_csvs_add_comparators_in_order(inputs):
                                    "qmdp", "voi_myopic", "commitment_v2_full"]
     assert set(meta["inputs"]) == {"ablation", "baseline", "extra_1", "extra_2"}
     assert len(rows) == 9 * 7
-    # commitment_full is offset 10 + seed % 7, qmdp is 5 + seed % 7: a constant +5 difference.
+    # commitment_full is 10 + seed % 7 and qmdp is 5 + seed % 7, so the gap is always 5.
     qmdp = [r for r in rows if r["comparator"] == "qmdp"]
     assert all(float(r["reward_difference"]) == pytest.approx(5) for r in qmdp)
     assert all(float(r["reward_ci_low"]) == pytest.approx(5) == float(r["reward_ci_high"]) for r in qmdp)

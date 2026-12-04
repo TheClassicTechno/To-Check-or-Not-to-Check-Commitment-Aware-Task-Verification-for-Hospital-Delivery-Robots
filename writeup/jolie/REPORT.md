@@ -1,5 +1,7 @@
 # Report: reproducibility, timing, combiner, and paper skeleton
 
+> **Paths (Dec 4 reorganization):** the commands and file names below are as they were when this was written. Library modules now live in `cs238/` and runners in `experiments/`; run them from the repo root as `python -m experiments.<name>` (for example `python -m experiments.run_lateness`, `python -m experiments.scaling.run`). Smoke outputs moved from `smoke_*` files to `results/<experiment>/smoke/`.
+
 Branch `research/jolie-repro-paper`, based on `d0ba674`. All commands were run on Dec 1, 2026 on the machine in `ENVIRONMENT.md` (Apple M2 MacBook Air, 8 GB, macOS 26.5.2, Python 3.13.11, numpy 2.5.5, matplotlib 3.11.2, pytest 9.2.0), inside a virtual environment at `~/.venvs/cs238`.
 
 ## Summary
