@@ -17,10 +17,10 @@ binding. We use the default delay distribution, reversal cost 10, and evaluation
 gives $30\times 7\times 200 = 42{,}000$ episodes, with no setup timeouts (limit 600\,s).
 
 \paragraph{Planner cost.}
-Table~\ref{tab:scaling} reports the exact planner's cost. State counts stay at
-53--62\% of the bound in Corollary~\ref{cor:size}, and setup time per state is
-roughly constant (12.5--13.6\,$\mu$s). Setup time and memory therefore grow linearly
-in $P$, as predicted: a 100-node graph needs about 7\,s and 93\,MB in pure Python on
+Table~\ref{tab:scaling} reports the exact planner's cost. State counts are
+41--68\% of the bound in Corollary~\ref{cor:size} on each graph, and setup time per
+state stays at 11.6--18.9\,$\mu$s (12.4--13.5 on average per size). Setup time and
+memory therefore grow roughly linearly in $P$, as predicted: a 100-node graph needs about 7\,s and 93\,MB in pure Python on
 one CPU core. Setup times were measured without memory tracing. Python's
 \texttt{tracemalloc}, used for the memory column, slows setup about $10\times$, so
 memory was measured in a separate untimed pass.
@@ -49,13 +49,14 @@ nodes). Myopic VOI, which uses the same model as the planner, comes next (24.5, 
 (9.9, $-0.6$, 0.4) beats the periodic and information-age baselines, and QMDP and
 never-query are worst. QMDP never queries and so behaves almost like never-query.
 On matched episodes the planner beats myopic VOI by 4.9, 4.6 and 4.3
-(paired bootstrap 95\% CIs [3.4, 6.4], [3.1, 6.0], [2.9, 5.8]) and the commitment
+(paired bootstrap 95\% CIs [3.4, 6.5], [3.1, 5.9], [2.9, 5.8];
+\texttt{writeup/juli/scaling\_gaps.py}) and the commitment
 policy by 19.5--26.3. These intervals resample episodes, not graphs, so they ignore
 between-graph variation.
 
 Myopic VOI is cheap. It needs no up-front table, and its total cost, including every
-decision in 200 episodes, is 0.2--0.85\,s per graph. That is less than the planner's
-setup alone. QMDP's table takes 0.03--0.13\,s. Exact planning costs a few seconds and
+decision in 200 episodes, is 0.12--1.6\,s per graph. That is less than the planner's
+setup alone on every graph. QMDP's table takes 0.02--0.19\,s. Exact planning costs a few seconds and
 remains practical at 100 nodes. Its advantage over the cheaper model-based rule is
 modest but consistent.
 

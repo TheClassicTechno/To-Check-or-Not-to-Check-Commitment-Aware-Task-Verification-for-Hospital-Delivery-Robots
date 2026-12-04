@@ -96,7 +96,9 @@ query has τp > τ.
 | 50 | 166–196 | 243 | 3.2 | 46 |
 | 100 | 328–382 | 503 | 6.8 | 93 |
 
-- States are 53–62% of the bound. Setup costs a steady 12.5–13.6 µs per state.
+- States are 41–68% of the bound per graph. Setup costs 11.6–18.9 µs per state per graph
+  (12.4–13.5 on average per size). (Corrected Dec 3: the earlier 53–62% and 12.5–13.6 µs
+  were per-size averages; `writeup/juli/scaling_gaps.py` gives the per-graph values.)
 - Mean reward at 20 / 50 / 100 nodes:
 
   | Policy | 20 | 50 | 100 |
@@ -110,7 +112,7 @@ query has τp > τ.
   | never_query | −20.6 | −25.1 | −22.0 |
 
 - On matched episodes, the planner's lead over VOI is +4.9 / +4.6 / +4.3. The paired
-  bootstrap 95% CIs all exclude 0: [3.4, 6.4], [3.1, 6.0], [2.9, 5.8].
+  bootstrap 95% CIs all exclude 0: [3.4, 6.5], [3.1, 5.9], [2.9, 5.8] (fixed seed, scaling_gaps.py).
 - The planner's lead over commitment_full is +19.5 to +26.3.
 
 **When querying is optimal (gap G4, extra; `writeup/juli/query_structure.py`).**
