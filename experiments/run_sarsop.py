@@ -5,7 +5,7 @@ Usage:
     python -m experiments.run_sarsop --sarsop-bin PATH/pomdpsol          # 9 cells x time limits 10 s and 60 s
 
 pomdpsol is the reference SARSOP solver (https://github.com/AdaCompNUS/sarsop).
-Build it separately. See writeup/juli/REPORT.md for the steps.
+Build it separately. See the README for the steps.
 
 SARSOP needs a discount below 1, so the model uses DISCOUNT = 0.9999.
 Over at most 20 steps this changes any return by under 0.2%.

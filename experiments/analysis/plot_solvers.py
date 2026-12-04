@@ -1,11 +1,11 @@
 """Figure for the CS238 report: solver quality vs compute, reversal cost 10.
 
-Run from the repo root after writeup/juli/solver_table.py (needs matplotlib):
-    python writeup/juli/plot_solvers.py
+Run from the repo root after experiments/analysis/solver_table.py (needs matplotlib):
+    python experiments/analysis/plot_solvers.py
 SARSOP is solved offline (10 or 60 s per setting, labelled) and then acts in
 milliseconds; the exact planner builds its table in 0.06-0.32 s per setting.
-Reads writeup/juli/solver_table.csv; writes
-writeup/juli/CS238_Final_Project/solvers.png.
+Reads experiments/analysis/solver_table.csv; writes
+experiments/analysis/solvers.png.
 """
 
 import csv
@@ -56,7 +56,7 @@ def main():
         ax.set_xlabel("online decision time per episode (s)")
     axes[0].set_ylabel("reward gap to exact planner")
     axes[0].legend(fontsize=8, loc="lower right")
-    fig.savefig(HERE / "CS238_Final_Project" / "solvers.png", dpi=200)
+    fig.savefig(HERE / "solvers.png", dpi=200)
 
 
 if __name__ == "__main__":

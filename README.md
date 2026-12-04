@@ -22,14 +22,12 @@ experiments/      one runner per experiment; each writes results/<experiment>/
   run_*.py                 the experiments (table below)
   combine_experiment_results.py   paired comparisons -> results/baseline_sweep/, results/combined/
   scaling/                 random-graph scaling study
+  analysis/                solver table, solver figure, query-structure and scaling-gap scripts
   demo.py, pilot.py, plot_graph.py, checkpoint.py
 results/          committed outputs, one folder per experiment
 figures/          hospital graph figure
 tests/            pytest suites
-paper/            ICAPS-27 short paper (AAAI-27 template)
-writeup/          each author's sections, reports and notes
 workshop_followup/  workshop follow-up study with its own pinned code (see its README)
-tools/            anonymized export for double-blind supplementary material
 reproduce_all.sh  tests, smoke runs, full runs, comparison tables
 ```
 
@@ -83,17 +81,13 @@ The [solver audit](results/solver_audit/README.md) covers direct paired DESPOT c
 
 3. Compare timings only within one machine. `results/timing/` has the six original policies timed on the machine in `ENVIRONMENT.md`; the other `decision_ms` columns came from different machines.
 
-4. Build the paper (AAAI-27 anonymous template, ICAPS short paper: 4 pages plus references):
+4. SARSOP needs the `pomdpsol` binary from https://github.com/AdaCompNUS/sarsop (commit `d914110`), built outside the repo. On arm64 macOS, drop the x86 flags and patch one constructor:
 
    ```bash
-   cd paper && latexmk -pdf main.tex
+   make pomdpsol CFLAGS='-g -w -O3 $(INCDIR) -std=gnu89 -Wno-implicit-function-declaration' CXXFLAGS='-g -w -O3 $(INCDIR) -std=c++11'
    ```
 
-5. Make an anonymized copy for supplementary material. It goes to a folder outside the repo and fails if any name, username, email or course reference remains. Nothing is uploaded.
-
-   ```bash
-   python tools/anonymize_export.py /tmp/anon-export
-   ```
+   In `src/MathLib/SparseMatrix.h`, change `SparseCol(): _begin(NULL), _end(NULL)` to `SparseCol(): _begin(), _end()`. The bundled `Tiger.pomdp` should solve to 19.371.
 
 `LICENSE` is MIT as a placeholder; the team must confirm it.
 

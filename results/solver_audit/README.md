@@ -6,7 +6,7 @@ and scenario seeds 1000–1499. POMCP has 4,500 matched episodes per budget at
 budget at 10 and 60 seconds of offline search. The audit checks unique
 policy, cell, and seed keys and uses exactly the same match against the
 belief planner for each solver. It reproduces the 45 original POMCP and
-SARSOP reward contrasts in `writeup/juli/solver_table.csv` and also reports
+SARSOP reward contrasts in `experiments/analysis/solver_table.csv` and also reports
 correct-delivery contrasts.
 All 18 archived SARSOP runs bracket the exact discounted initial value at
 APPL's printed precision, and eight bracket it using the printed values

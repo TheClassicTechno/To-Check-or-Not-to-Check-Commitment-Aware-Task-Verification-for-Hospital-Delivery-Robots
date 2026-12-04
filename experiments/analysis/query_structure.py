@@ -1,4 +1,4 @@
-"""When is querying optimal? Run from the repo root: python writeup/juli/query_structure.py
+"""When is querying optimal? Run from the repo root: python experiments/analysis/query_structure.py
 
 Two views of the exact planner's query rule on the hospital graph, for all
 9 main-grid cells:
@@ -12,7 +12,7 @@ Two views of the exact planner's query rule on the hospital graph, for all
 2. Simulation view. Where (position) and at what report age the planner
    actually queries on evaluation seeds 1000-1499.
 
-Writes writeup/juli/query_structure_{table,sim}.csv and prints a summary.
+Writes experiments/analysis/query_structure_{table,sim}.csv and prints a summary.
 """
 
 import csv

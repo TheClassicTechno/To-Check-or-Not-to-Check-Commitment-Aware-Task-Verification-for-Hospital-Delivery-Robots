@@ -12,7 +12,7 @@
 #
 # Not rerun here: POMCP/DESPOT tuning (the committed results/*/tuning_*.csv
 # files pick the settings), experiments/scaling/solvers.py, the scripts in
-# writeup/juli/, and workshop_followup/ (see its README).
+# experiments/analysis/, and workshop_followup/ (see its README).
 #
 # Full runs rewrite the committed CSVs in results/. Rewards and outcomes are
 # deterministic by seed, so `git diff results/` should only show decision_ms

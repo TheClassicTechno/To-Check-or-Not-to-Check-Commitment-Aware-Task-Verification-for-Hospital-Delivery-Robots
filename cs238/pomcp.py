@@ -9,8 +9,8 @@ with the best mean return wins. Returns are undiscounted, as in the simulator.
 Hidden state is z_t plus any in-flight reply (status j, arrival time).
 The observation is the arriving reply's status, or None.
 
-Root states are sampled from the exact belief (writeup/juli/theory.tex,
-Lemma 1) instead of a particle filter. With a reply pending from tp:
+Root states are sampled from the exact belief
+instead of a particle filter. With a reply pending from tp:
     j ~ e_s T^(tp - tau),   z_t | j ~ e_j T^(t - tp),   D >= t - tp + 1.
 So any gap to the exact planner comes from the tree search.
 

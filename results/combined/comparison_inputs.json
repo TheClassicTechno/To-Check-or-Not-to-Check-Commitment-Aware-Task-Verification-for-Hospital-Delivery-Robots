@@ -10,7 +10,7 @@
       "sha256": "eaf972dea48239330d896264fb4e3ad4cde6533f294a57b46eab5f7e205bfbf8"
     },
     "baseline": {
-      "path": "/private/tmp/claude-501/-Users-jolieli-cs238-final-project/b4bf120b-8e64-4037-8a4a-5c4efe2f0951/scratchpad/main-wt/results/baseline_sweep/episodes.csv",
+      "path": "results/baseline_sweep/episodes.csv",
       "rows": 13500,
       "policies": [
         "info_age_3",

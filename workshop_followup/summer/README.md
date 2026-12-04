@@ -17,9 +17,4 @@ and writes a vector figure, a PNG preview, and the counts table under
 `workshop_followup/summer/assets/`. Use `--output-dir` to select a different
 destination.
 
-For the paper, add `urgency_workshop.pdf` and `urgency_results.tex` beside the
-main LaTeX source, load `graphicx`, and include the results fragment where
-appropriate. The fragment uses a full-width figure suitable for a
-two-column draft.
-
 [Trace audit and one-query control](../README.md)

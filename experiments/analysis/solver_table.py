@@ -1,8 +1,8 @@
 """Paired comparison of the general-purpose POMDP solvers with the exact planner
 on the main grid (7-node map). Numbers for the CS238 report's solver table.
 
-Run from the repo root:  python writeup/juli/solver_table.py
-Writes writeup/juli/solver_table.csv: per (delay, reversal cost, policy) the
+Run from the repo root:  python experiments/analysis/solver_table.py
+Writes experiments/analysis/solver_table.csv: per (delay, reversal cost, policy) the
 mean reward, the paired gap to the exact planner with a 95% percentile
 bootstrap CI (2,000 resamples of the 500 seeds, fixed RNG seed, the same
 resamples for every comparison, as in run_ablation.py), and seconds per

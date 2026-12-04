@@ -1,7 +1,7 @@
 """Paired gaps between the exact planner and other policies on the scaling graphs,
 plus per-graph planner cost ratios, for the CS238 report.
 
-Run from the repo root:  python writeup/juli/scaling_gaps.py
+Run from the repo root:  python experiments/analysis/scaling_gaps.py
 Reads results/scaling/{episodes,graphs}.csv. Bootstrap: 2,000 resamples of the
 (graph, seed) episodes with a fixed RNG seed (20261130, as in solver_table.py).
 The intervals resample episodes, not graphs, so they ignore between-graph
