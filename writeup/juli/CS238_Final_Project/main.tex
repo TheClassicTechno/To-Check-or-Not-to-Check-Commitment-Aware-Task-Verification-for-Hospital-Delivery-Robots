@@ -56,7 +56,7 @@ hospital graphs of up to 100 nodes, or under an added lateness cost. Its
 optimal query rule is close to an information-age threshold that depends
 strongly on location. Against general-purpose solvers given the same model,
 SARSOP matches the planner's policy after a minute of offline solving (exactly,
-in 8 of 9 settings), while the online solvers fall short: DESPOT by 1--5 reward, and POMCP by 5--15 even
+in 8 of 9 settings), while the online solvers fall short: DESPOT by 1--6 reward, and POMCP by 5--15 even
 with 10{,}000 simulations per decision.
 The exact planner builds its whole policy in 0.06--0.32\,s.
 \end{abstract}
@@ -425,15 +425,19 @@ same policy in 62--319\,ms and certifies that it is optimal.
 
 \textbf{DESPOT} with 100 explorations per decision comes within 1.4--5.3 reward
 of the planner in all 9 settings. The gap is significant in 4 of them, at
-1--4\,s per episode. On the tuning seeds, 1{,}000 explorations scored no better
-than 100 (28.66 vs 28.66). Its hindsight upper bound is loose: at the root of the
+1--4\,s per episode. Ten times the budget does not reliably help. With 1{,}000
+explorations (mode-MDP default, $\lambda=0.1$; 33--37\,s per episode) the gaps
+at $\crev=10$ are 3.3 [$-0.5$, 6.9], 1.0 [$-3.1$, 4.8] and 5.9 [2.6, 9.3] for
+immediate, default and fixed 3-step delays. Against 100 explorations on the
+same seeds the change is $+1.2$ [$-2.5$, 5.1], $+2.3$ [$-1.2$, 5.7] and
+$-1.2$ [$-5.5$, 3.1], none significant, as tuning had suggested (28.66 vs
+28.66 on the tuning seeds). Its hindsight upper bound is loose: at the root of the
 default-delay, $\crev=10$ setting, its bounds after 1{,}000 explorations are
 [23.4, 52.6] around an optimum of 30.5, because a scenario that knows the
 future never needs to query. The paper's mode-MDP default policy has the
 opposite problem. It acts on the most likely \emph{hidden} status of the sampled
 scenarios, so its ``lower bound'' (38.7 at the same root) exceeds the true
 optimum. \citet{ye2017despot} note that such scenario-based policies can overfit.
-\pending{DESPOT at 1{,}000 explorations (reversal cost 10, three delay profiles), from results/despot/episodes.csv.}
 
 \textbf{POMCP} improves with budget but stays well below the planner. The gap
 is significant in all 27 (budget, setting) pairs. At 10{,}000 simulations per
