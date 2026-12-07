@@ -1,8 +1,37 @@
-# CS238 Final Project
+# To Check or Not to Check? Commitment-Aware Task Verification for Hospital Delivery Robots
 
-## To Check or Not to Check? Commitment-Aware Task Verification for Hospital Delivery Robots
+Juli Huang, Jolie Li, Summer Li (Stanford University). CS 238 final project, Autumn 2026.
 
-This project studies when a hospital delivery robot should verify that its task is still valid. A request may stay active, be redirected to another unit, or become invalid while the robot travels. Each verification costs something, and its reply arrives after a delay. The reply reports the request's status at the time the query was sent. The central question is whether verification decisions improve when they account for an upcoming commitment segment, where turning back is expensive.
+A hospital delivery robot is carrying medication to the emergency department when the request is
+redirected to another unit or cancelled. The robot can ask, but asking costs time, and the answer
+arrives late and describes the request as it was when the robot asked. Checking too often wastes
+time; checking too late can commit the robot to an elevator ride that is expensive to undo. We model
+this trade-off as a POMDP with delayed, timestamped status reports and a costly-to-reverse commitment
+segment, and ask three questions:
+
+- **RQ1:** Can the delayed-report POMDP be solved exactly, and how far does exact planning scale?
+- **RQ2:** What does the optimal query rule look like, and how close does a simple commitment-aware
+  rule come to it?
+- **RQ3:** How close do cheaper alternatives come, from model-based baselines to general-purpose
+  POMDP solvers?
+
+![Paired reward gap of SARSOP, DESPOT and POMCP to the exact planner against online decision time](experiments/analysis/solvers.png)
+
+*Paired reward gap to the exact planner (95% bootstrap CI, 500 episodes per point) against online
+decision time per episode, at c_rev = 10. Labels give POMCP simulations and DESPOT explorations per
+decision, and SARSOP's offline solve time.*
+
+## Findings
+
+| | Finding | Evidence |
+| :--- | :--- | :--- |
+| **RQ1** | The problem can be solved exactly, and exact planning scales | The latest report, its sample time and a pending query's send time summarize the past, giving O(PH²(1+D_max)) information states. The planner builds its full policy in 62–319 ms on the 7-node map and in about 7 s (93 MB, pure Python) on 100-node random hospital graphs |
+| **RQ2** | The optimal rule: check when information is old *and* a decision point is near | In 96% of the (position, time) pairs where querying is ever optimal, the rule is a report-age threshold, but the threshold depends strongly on location: low at the branch to ALT (J2), just before the commitment segment (J3) and, with immediate replies, at J4; high on the segment itself. The outcome-aware commitment rule is the best heuristic (or tied) unless replies take a fixed 3 steps, but trails the planner in every setting (19.6 vs. 36.4 at the nominal setting) |
+| **RQ3** | No alternative significantly beats the exact planner | SARSOP (60 s) matches its rewards on all 500 episodes in 8 of 9 settings, but with delayed replies it searches for up to a minute where the planner needs 62–319 ms. Myopic VOI trails by 1.7–8.5 with delayed replies and by 22 with immediate ones. DESPOT (100 explorations) trails by 1.4–5.3, and POMCP by 5–15 even at 10,000 simulations per decision. QMDP scores −21.5 everywhere |
+
+Across all 36 (delay, c_rev, lateness cost) settings and 126,000 episodes, no policy significantly
+beats the planner. The map, transition matrix, rewards and delays are synthetic, so these numbers
+show what is possible in principle, not what a hospital would gain.
 
 ## Repository layout
 
@@ -149,3 +178,27 @@ T_Z = [[0.85, 0.10, 0.05],    # ACT can stay, be redirected, or become invalid
 These numbers are synthetic, not hospital data. `[1,0,0] T_Z^2 = [0.7225, 0.175, 0.1025]`.
 
 Reports are exact about the status at τ, and delays are independent of `z`. The robot's actions do not affect the request.
+
+## Team
+
+- **Juli Huang:** request-status model with delayed-report belief updates, hospital-graph simulator,
+  Never/Periodic/Info-age baselines, the exact belief-state planner and sufficient-statistic proofs,
+  the Info-age fallback, QMDP and myopic VOI, the query-structure, scaling and lateness studies, and
+  the SARSOP export, POMCP and DESPOT. Drafted and merged the report.
+- **Summer Li:** the commitment-aware query rule and its outcome-aware extension, paired ablations,
+  the sensitivity study, the one-query-budget comparison, the urgency figure, the POMCP scaling
+  experiment and the 50-node SARSOP pilot.
+- **Jolie Li:** the baseline sweep and paired comparisons, the combined main-grid table, the pinned
+  environment and timing runs, the reproduce-all script and anonymized export, reference checks,
+  related-work and setup sections, and the reorganization into a tested package.
+
+## Citation
+
+```bibtex
+@misc{huang2026tocheck,
+  title  = {To Check or Not to Check? Commitment-Aware Task Verification for Hospital Delivery Robots},
+  author = {Huang, Juli and Li, Jolie and Li, Summer},
+  year   = {2026},
+  note   = {Stanford CS 238 final project. https://github.com/summerrlli/cs238-final-project}
+}
+```
